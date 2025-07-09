@@ -233,6 +233,8 @@ void VirtualHMDDriver::UpdatePose(const vr::HmdQuaternion_t &orientation, const 
     current_pose_.vecAngularVelocity[0] = angularVelocity.v[0];
     current_pose_.vecAngularVelocity[1] = angularVelocity.v[1];
     current_pose_.vecAngularVelocity[2] = angularVelocity.v[2];
+
+    current_pose_.result = vr::TrackingResult_Running_OK;
     
     // Submit updated pose to SteamVR
     if (is_active_ && device_index_ != vr::k_unTrackedDeviceIndexInvalid)

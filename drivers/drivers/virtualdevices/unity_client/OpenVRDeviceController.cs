@@ -28,6 +28,9 @@ public class OpenVRDeviceController : MonoBehaviour
     
     [Tooltip("How often to send pose updates (in seconds)")]
     public float updateInterval = 0.01f; // 100Hz update rate
+    
+    [Tooltip("Maximum frame rate (0 for unlimited)")]
+    public int maxFrameRate = 90; // Default to 90 FPS cap
 
     [Header("Debug")]
     public bool showDebugLogs = true;
@@ -44,6 +47,13 @@ public class OpenVRDeviceController : MonoBehaviour
     // Start is called before the first frame update
     void Start()
     {
+        // Apply frame rate limit if specified
+        if (maxFrameRate > 0)
+        {
+            Application.targetFrameRate = maxFrameRate;
+            LogDebug($"Frame rate limited to {maxFrameRate} FPS");
+        }
+        
         // Start connection thread
         connectionThread = new Thread(ConnectionThreadFunction);
         connectionThread.IsBackground = true;
@@ -165,6 +175,13 @@ public class OpenVRDeviceController : MonoBehaviour
             Vector3 position = hmdTransform.position;
             Quaternion rotation = hmdTransform.rotation;
             
+            // Ensure quaternion is valid (not NaN)
+            if (!IsQuaternionValid(rotation))
+            {
+                rotation = Quaternion.identity;
+                LogDebug("Invalid HMD quaternion detected, using identity instead");
+            }
+            
             // Get velocity and angular velocity (if available via Rigidbody)
             Vector3 velocity = Vector3.zero;
             Vector3 angularVelocity = Vector3.zero;
@@ -177,7 +194,7 @@ public class OpenVRDeviceController : MonoBehaviour
             }
             
             // Create JSON message
-            string json = $"{{\"type\":\"hmd_pose\"," +
+            string json = $"{{\"command\":\"hmd_pose\"," +
                           $"\"pos_x\":{position.x},\"pos_y\":{position.y},\"pos_z\":{position.z}," +
                           $"\"quat_w\":{rotation.w},\"quat_x\":{rotation.x},\"quat_y\":{rotation.y},\"quat_z\":{rotation.z}," +
                           $"\"vel_x\":{velocity.x},\"vel_y\":{velocity.y},\"vel_z\":{velocity.z}," +
@@ -205,6 +222,13 @@ public class OpenVRDeviceController : MonoBehaviour
             Vector3 position = controllerTransform.position;
             Quaternion rotation = controllerTransform.rotation;
             
+            // Ensure quaternion is valid (not NaN)
+            if (!IsQuaternionValid(rotation))
+            {
+                rotation = Quaternion.identity;
+                LogDebug($"Invalid {(isLeft ? "left" : "right")} controller quaternion detected, using identity instead");
+            }
+            
             // Get velocity and angular velocity (if available via Rigidbody)
             Vector3 velocity = Vector3.zero;
             Vector3 angularVelocity = Vector3.zero;
@@ -218,7 +242,7 @@ public class OpenVRDeviceController : MonoBehaviour
             
             // Create JSON message
             string controllerType = isLeft ? "left_controller_pose" : "right_controller_pose";
-            string json = $"{{\"type\":\"{controllerType}\"," +
+            string json = $"{{\"command\":\"{controllerType}\"," +
                           $"\"pos_x\":{position.x},\"pos_y\":{position.y},\"pos_z\":{position.z}," +
                           $"\"quat_w\":{rotation.w},\"quat_x\":{rotation.x},\"quat_y\":{rotation.y},\"quat_z\":{rotation.z}," +
                           $"\"vel_x\":{velocity.x},\"vel_y\":{velocity.y},\"vel_z\":{velocity.z}," +
@@ -244,8 +268,8 @@ public class OpenVRDeviceController : MonoBehaviour
         try
         {
             // Create JSON message
-            string controllerType = isLeft ? "left_controller_button" : "right_controller_button";
-            string json = $"{{\"type\":\"{controllerType}\"," +
+            string controllerType = isLeft ? "left_controller_input" : "right_controller_input";
+            string json = $"{{\"command\":\"{controllerType}\"," +
                           $"\"trigger_click\":{triggerClick.ToString().ToLower()}," +
                           $"\"trackpad_touch\":{trackpadTouch.ToString().ToLower()}," +
                           $"\"trackpad_click\":{trackpadClick.ToString().ToLower()}," +
@@ -273,7 +297,7 @@ public class OpenVRDeviceController : MonoBehaviour
         {
             // Create JSON message
             string controllerType = isLeft ? "left_controller_analog" : "right_controller_analog";
-            string json = $"{{\"type\":\"{controllerType}\"," +
+            string json = $"{{\"command\":\"{controllerType}\"," +
                           $"\"trigger_value\":{triggerValue}," +
                           $"\"trackpad_x\":{trackpadX}," +
                           $"\"trackpad_y\":{trackpadY}" +
@@ -323,6 +347,20 @@ public class OpenVRDeviceController : MonoBehaviour
         {
             Debug.Log($"[OpenVRDeviceController] {message}");
         }
+    }
+    
+    // Check if a quaternion contains any NaN values
+    private bool IsQuaternionValid(Quaternion q)
+    {
+        // Check if any component is NaN
+        if (float.IsNaN(q.x) || float.IsNaN(q.y) || float.IsNaN(q.z) || float.IsNaN(q.w))
+        {
+            return false;
+        }
+        
+        // Check if quaternion is normalized (has a magnitude close to 1)
+        float magnitudeSq = q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w;
+        return !float.IsNaN(magnitudeSq) && Mathf.Abs(magnitudeSq - 1.0f) < 0.01f;
     }
 
     // Public methods for manually sending button states (can be called from other scripts or UI events)
