@@ -1,0 +1,231 @@
+//============ Copyright (c) Valve Corporation, All rights reserved. ============
+#include "virtual_hmd_driver.h"
+#include "driverlog.h"
+#include "vrmath.h"
+#include <string.h>
+
+// Settings section names
+static const char *virtual_hmd_settings_section = "driver_virtualdevices";
+static const char *virtual_hmd_display_settings_section = "virtualdevices_display";
+
+//-----------------------------------------------------------------------------
+// VirtualHMDDisplayComponent Implementation
+//-----------------------------------------------------------------------------
+
+VirtualHMDDisplayComponent::VirtualHMDDisplayComponent(const VirtualHMDDisplayConfig &config)
+    : config_(config)
+{
+}
+
+bool VirtualHMDDisplayComponent::IsDisplayOnDesktop()
+{
+    return true;
+}
+
+bool VirtualHMDDisplayComponent::IsDisplayRealDisplay()
+{
+    return false;
+}
+
+void VirtualHMDDisplayComponent::GetRecommendedRenderTargetSize(uint32_t *pnWidth, uint32_t *pnHeight)
+{
+    *pnWidth = config_.render_width;
+    *pnHeight = config_.render_height;
+}
+
+void VirtualHMDDisplayComponent::GetEyeOutputViewport(vr::EVREye eEye, uint32_t *pnX, uint32_t *pnY, uint32_t *pnWidth, uint32_t *pnHeight)
+{
+    *pnY = 0;
+
+    // Each eye will have half the window
+    *pnWidth = config_.window_width / 2;
+
+    // Each eye will have the full height
+    *pnHeight = config_.window_height;
+
+    if (eEye == vr::Eye_Left)
+    {
+        // Left eye viewport on the left half of the window
+        *pnX = 0;
+    }
+    else
+    {
+        // Right eye viewport on the right half of the window
+        *pnX = config_.window_width / 2;
+    }
+}
+
+void VirtualHMDDisplayComponent::GetProjectionRaw(vr::EVREye eEye, float *pfLeft, float *pfRight, float *pfTop, float *pfBottom)
+{
+    *pfLeft = -1.0;
+    *pfRight = 1.0;
+    *pfTop = -1.0;
+    *pfBottom = 1.0;
+}
+
+vr::DistortionCoordinates_t VirtualHMDDisplayComponent::ComputeDistortion(vr::EVREye eEye, float fU, float fV)
+{
+    vr::DistortionCoordinates_t coordinates{};
+    coordinates.rfBlue[0] = fU;
+    coordinates.rfBlue[1] = fV;
+    coordinates.rfGreen[0] = fU;
+    coordinates.rfGreen[1] = fV;
+    coordinates.rfRed[0] = fU;
+    coordinates.rfRed[1] = fV;
+    return coordinates;
+}
+
+void VirtualHMDDisplayComponent::GetWindowBounds(int32_t *pnX, int32_t *pnY, uint32_t *pnWidth, uint32_t *pnHeight)
+{
+    *pnX = config_.window_x;
+    *pnY = config_.window_y;
+    *pnWidth = config_.window_width;
+    *pnHeight = config_.window_height;
+}
+
+//-----------------------------------------------------------------------------
+// VirtualHMDDriver Implementation
+//-----------------------------------------------------------------------------
+
+VirtualHMDDriver::VirtualHMDDriver()
+    : is_active_(false), device_index_(vr::k_unTrackedDeviceIndexInvalid)
+{
+    // Get model number and serial number from settings
+    char model_number[1024];
+    vr::VRSettings()->GetString(virtual_hmd_settings_section, "model_number", model_number, sizeof(model_number));
+    model_number_ = model_number;
+
+    char serial_number[1024];
+    vr::VRSettings()->GetString(virtual_hmd_settings_section, "serial_number", serial_number, sizeof(serial_number));
+    serial_number_ = serial_number;
+
+    DriverLog("Virtual HMD Model Number: %s", model_number_.c_str());
+    DriverLog("Virtual HMD Serial Number: %s", serial_number_.c_str());
+
+    // Initialize display configuration
+    VirtualHMDDisplayConfig display_config{};
+    display_config.window_x = vr::VRSettings()->GetInt32(virtual_hmd_display_settings_section, "window_x");
+    display_config.window_y = vr::VRSettings()->GetInt32(virtual_hmd_display_settings_section, "window_y");
+    display_config.window_width = vr::VRSettings()->GetInt32(virtual_hmd_display_settings_section, "window_width");
+    display_config.window_height = vr::VRSettings()->GetInt32(virtual_hmd_display_settings_section, "window_height");
+    display_config.render_width = vr::VRSettings()->GetInt32(virtual_hmd_display_settings_section, "render_width");
+    display_config.render_height = vr::VRSettings()->GetInt32(virtual_hmd_display_settings_section, "render_height");
+
+    // Create display component
+    display_component_ = std::make_unique<VirtualHMDDisplayComponent>(display_config);
+
+    // Initialize pose data
+    current_pose_ = {};
+    current_pose_.poseIsValid = true;
+    current_pose_.deviceIsConnected = true;
+    current_pose_.qWorldFromDriverRotation = HmdQuaternion_Init(1, 0, 0, 0);
+    current_pose_.qDriverFromHeadRotation = HmdQuaternion_Init(1, 0, 0, 0);
+    current_pose_.qRotation = HmdQuaternion_Init(1, 0, 0, 0);
+}
+
+VirtualHMDDriver::~VirtualHMDDriver()
+{
+}
+
+vr::EVRInitError VirtualHMDDriver::Activate(uint32_t unObjectId)
+{
+    device_index_ = unObjectId;
+    is_active_ = true;
+
+    // Get property container for this device
+    vr::PropertyContainerHandle_t container = vr::VRProperties()->TrackedDeviceToPropertyContainer(device_index_);
+
+    // Set up properties
+    vr::VRProperties()->SetStringProperty(container, vr::Prop_ModelNumber_String, model_number_.c_str());
+    vr::VRProperties()->SetStringProperty(container, vr::Prop_RenderModelName_String, model_number_.c_str());
+    vr::VRProperties()->SetStringProperty(container, vr::Prop_SerialNumber_String, serial_number_.c_str());
+    vr::VRProperties()->SetStringProperty(container, vr::Prop_ManufacturerName_String, "Virtual Reality Co.");
+
+    // Report that we're a HMD
+    vr::VRProperties()->SetInt32Property(container, vr::Prop_DeviceClass_Int32, vr::TrackedDeviceClass_HMD);
+
+    // Display capabilities
+    vr::VRProperties()->SetBoolProperty(container, vr::Prop_HasDisplayComponent_Bool, true);
+    vr::VRProperties()->SetBoolProperty(container, vr::Prop_HasCameraComponent_Bool, false);
+    vr::VRProperties()->SetBoolProperty(container, vr::Prop_HasDriverDirectModeComponent_Bool, false);
+    vr::VRProperties()->SetBoolProperty(container, vr::Prop_HasVirtualDisplayComponent_Bool, false);
+
+    return vr::VRInitError_None;
+}
+
+void VirtualHMDDriver::EnterStandby()
+{
+    DriverLog("Virtual HMD entering standby");
+}
+
+void *VirtualHMDDriver::GetComponent(const char *pchComponentNameAndVersion)
+{
+    if (!_stricmp(pchComponentNameAndVersion, vr::IVRDisplayComponent_Version))
+    {
+        return static_cast<vr::IVRDisplayComponent *>(display_component_.get());
+    }
+    return nullptr;
+}
+
+void VirtualHMDDriver::DebugRequest(const char *pchRequest, char *pchResponseBuffer, uint32_t unResponseBufferSize)
+{
+    if (unResponseBufferSize >= 1)
+    {
+        pchResponseBuffer[0] = 0;
+    }
+}
+
+vr::DriverPose_t VirtualHMDDriver::GetPose()
+{
+    std::lock_guard<std::mutex> lock(pose_mutex_);
+    return current_pose_;
+}
+
+void VirtualHMDDriver::Deactivate()
+{
+    is_active_ = false;
+    device_index_ = vr::k_unTrackedDeviceIndexInvalid;
+}
+
+const std::string &VirtualHMDDriver::GetSerialNumber() const
+{
+    return serial_number_;
+}
+
+void VirtualHMDDriver::RunFrame()
+{
+    // Nothing to do here for the HMD in each frame
+    // Pose updates come from the IPC server
+}
+
+void VirtualHMDDriver::ProcessEvent(const vr::VREvent_t &vrevent)
+{
+    // Process any events relevant to the HMD
+}
+
+void VirtualHMDDriver::UpdatePose(const vr::HmdQuaternion_t &orientation, const vr::HmdVector3d_t &position,
+                                 const vr::HmdVector3d_t &velocity, const vr::HmdVector3d_t &angularVelocity)
+{
+    std::lock_guard<std::mutex> lock(pose_mutex_);
+    
+    // Update pose with the provided data
+    current_pose_.qRotation = orientation;
+    
+    current_pose_.vecPosition[0] = position.v[0];
+    current_pose_.vecPosition[1] = position.v[1];
+    current_pose_.vecPosition[2] = position.v[2];
+    
+    current_pose_.vecVelocity[0] = velocity.v[0];
+    current_pose_.vecVelocity[1] = velocity.v[1];
+    current_pose_.vecVelocity[2] = velocity.v[2];
+    
+    current_pose_.vecAngularVelocity[0] = angularVelocity.v[0];
+    current_pose_.vecAngularVelocity[1] = angularVelocity.v[1];
+    current_pose_.vecAngularVelocity[2] = angularVelocity.v[2];
+    
+    // Submit updated pose to SteamVR
+    if (is_active_ && device_index_ != vr::k_unTrackedDeviceIndexInvalid)
+    {
+        vr::VRServerDriverHost()->TrackedDevicePoseUpdated(device_index_, current_pose_, sizeof(vr::DriverPose_t));
+    }
+}
