@@ -146,20 +146,26 @@ vr::EVRInitError VirtualHMDDriver::Activate(uint32_t unObjectId)
     // Get property container for this device
     vr::PropertyContainerHandle_t container = vr::VRProperties()->TrackedDeviceToPropertyContainer(device_index_);
 
-    // Set up properties
+    // Set the model number.
     vr::VRProperties()->SetStringProperty(container, vr::Prop_ModelNumber_String, model_number_.c_str());
-    vr::VRProperties()->SetStringProperty(container, vr::Prop_RenderModelName_String, model_number_.c_str());
-    vr::VRProperties()->SetStringProperty(container, vr::Prop_SerialNumber_String, serial_number_.c_str());
-    vr::VRProperties()->SetStringProperty(container, vr::Prop_ManufacturerName_String, "Virtual Reality Co.");
 
-    // Report that we're a HMD
-    vr::VRProperties()->SetInt32Property(container, vr::Prop_DeviceClass_Int32, vr::TrackedDeviceClass_HMD);
+    // Get the ipd of the user from SteamVR settings
+	const float ipd = vr::VRSettings()->GetFloat( vr::k_pch_SteamVR_Section, vr::k_pch_SteamVR_IPD_Float );
+	vr::VRProperties()->SetFloatProperty( container, vr::Prop_UserIpdMeters_Float, ipd );
 
-    // Display capabilities
-    vr::VRProperties()->SetBoolProperty(container, vr::Prop_HasDisplayComponent_Bool, true);
-    vr::VRProperties()->SetBoolProperty(container, vr::Prop_HasCameraComponent_Bool, false);
-    vr::VRProperties()->SetBoolProperty(container, vr::Prop_HasDriverDirectModeComponent_Bool, false);
-    vr::VRProperties()->SetBoolProperty(container, vr::Prop_HasVirtualDisplayComponent_Bool, false);
+	// For HMDs, it's required that a refresh rate is set otherwise VRCompositor will fail to start.
+	vr::VRProperties()->SetFloatProperty( container, vr::Prop_DisplayFrequency_Float, 0.f );
+
+	// The distance from the user's eyes to the display in meters. This is used for reprojection.
+	vr::VRProperties()->SetFloatProperty( container, vr::Prop_UserHeadToEyeDepthMeters_Float, 0.f );
+
+	// How long from the compositor to submit a frame to the time it takes to display it on the screen.
+	vr::VRProperties()->SetFloatProperty( container, vr::Prop_SecondsFromVsyncToPhotons_Float, 0.11f );
+
+    // avoid "not fullscreen" warnings from vrmonitor
+	vr::VRProperties()->SetBoolProperty(container, vr::Prop_IsOnDesktop_Bool, false);
+
+	vr::VRProperties()->SetBoolProperty(container, vr::Prop_DisplayDebugMode_Bool, true);
 
     return vr::VRInitError_None;
 }
@@ -235,6 +241,9 @@ void VirtualHMDDriver::UpdatePose(const vr::HmdQuaternion_t &orientation, const 
     current_pose_.vecAngularVelocity[2] = angularVelocity.v[2];
 
     current_pose_.result = vr::TrackingResult_Running_OK;
+
+    // For HMDs we want to apply rotation/motion prediction
+    current_pose_.shouldApplyHeadModel = true;
     
     // Submit updated pose to SteamVR
     if (is_active_ && device_index_ != vr::k_unTrackedDeviceIndexInvalid)

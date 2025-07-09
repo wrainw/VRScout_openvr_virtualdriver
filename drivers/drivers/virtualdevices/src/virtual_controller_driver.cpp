@@ -42,7 +42,7 @@ VirtualControllerDriver::VirtualControllerDriver(vr::ETrackedControllerRole role
     current_pose_.deviceIsConnected = true;
 
     // Initialize button and analog states
-    for (int i = 0; i < Component_MAX; i++) {
+    for (int i = 0; i < MyComponent_MAX; i++) {
         button_states_[i] = false;
         analog_values_[i] = 0.0f;
     }
@@ -62,67 +62,31 @@ vr::EVRInitError VirtualControllerDriver::Activate(uint32_t unObjectId)
 
     // Set up properties
     vr::VRProperties()->SetStringProperty(container, vr::Prop_ModelNumber_String, model_number_.c_str());
-    vr::VRProperties()->SetStringProperty(container, vr::Prop_RenderModelName_String, model_number_.c_str());
-    vr::VRProperties()->SetStringProperty(container, vr::Prop_SerialNumber_String, serial_number_.c_str());
-    vr::VRProperties()->SetStringProperty(container, vr::Prop_ManufacturerName_String, "Virtual Reality Co.");
 
-    // Report that we're a controller
-    vr::VRProperties()->SetInt32Property(container, vr::Prop_DeviceClass_Int32, vr::TrackedDeviceClass_Controller);
+    // Set controller role
     vr::VRProperties()->SetInt32Property(container, vr::Prop_ControllerRoleHint_Int32, controller_role_);
 
     // Set controller profile
     vr::VRProperties()->SetStringProperty(container, vr::Prop_InputProfilePath_String, "{virtualdevices}/input/virtualcontroller_profile.json");
 
     // Create all the input components
-    vr::EVRInputError error = vr::VRDriverInput()->CreateScalarComponent(container, "/input/trigger/value", &input_handles_[Component_Trigger_Value], vr::VRScalarType_Absolute, vr::VRScalarUnits_NormalizedOneSided);
-    if (error != vr::VRInputError_None) {
-        DriverLog("CreateScalarComponent failed for trigger value: %d", error);
-    }
+    // Let's set up our "A" button. We've defined it to have a touch and a click component.
+	vr::VRDriverInput()->CreateBooleanComponent( container, "/input/a/touch", &input_handles_[ MyComponent_a_touch ] );
+	vr::VRDriverInput()->CreateBooleanComponent( container, "/input/a/click", &input_handles_[ MyComponent_a_click ] );
 
-    error = vr::VRDriverInput()->CreateBooleanComponent(container, "/input/trigger/click", &input_handles_[Component_Trigger_Click]);
-    if (error != vr::VRInputError_None) {
-        DriverLog("CreateBooleanComponent failed for trigger click: %d", error);
-    }
+	// Let's set up our trigger. We've defined it to have a value and click component.
 
-    error = vr::VRDriverInput()->CreateScalarComponent(container, "/input/trackpad/x", &input_handles_[Component_Trackpad_X], vr::VRScalarType_Absolute, vr::VRScalarUnits_NormalizedTwoSided);
-    if (error != vr::VRInputError_None) {
-        DriverLog("CreateScalarComponent failed for trackpad x: %d", error);
-    }
+	// CreateScalarComponent requires:
+	// EVRScalarType - whether the device can give an absolute position, or just one relative to where it was last. We
+	// can do it absolute.
+	// EVRScalarUnits - whether the devices has two "sides", like a joystick. This makes the range of valid inputs -1
+	// to 1. Otherwise, it's 0 to 1. We only have one "side", so ours is onesided.
+	vr::VRDriverInput()->CreateScalarComponent( container, "/input/trigger/value", &input_handles_[ MyComponent_trigger_value ], vr::VRScalarType_Absolute, vr::VRScalarUnits_NormalizedOneSided );
+	vr::VRDriverInput()->CreateBooleanComponent( container, "/input/trigger/click", &input_handles_[ MyComponent_trigger_click ] );
 
-    error = vr::VRDriverInput()->CreateScalarComponent(container, "/input/trackpad/y", &input_handles_[Component_Trackpad_Y], vr::VRScalarType_Absolute, vr::VRScalarUnits_NormalizedTwoSided);
-    if (error != vr::VRInputError_None) {
-        DriverLog("CreateScalarComponent failed for trackpad y: %d", error);
-    }
-
-    error = vr::VRDriverInput()->CreateBooleanComponent(container, "/input/trackpad/touch", &input_handles_[Component_Trackpad_Touch]);
-    if (error != vr::VRInputError_None) {
-        DriverLog("CreateBooleanComponent failed for trackpad touch: %d", error);
-    }
-
-    error = vr::VRDriverInput()->CreateBooleanComponent(container, "/input/trackpad/click", &input_handles_[Component_Trackpad_Click]);
-    if (error != vr::VRInputError_None) {
-        DriverLog("CreateBooleanComponent failed for trackpad click: %d", error);
-    }
-
-    error = vr::VRDriverInput()->CreateBooleanComponent(container, "/input/grip/click", &input_handles_[Component_Grip_Click]);
-    if (error != vr::VRInputError_None) {
-        DriverLog("CreateBooleanComponent failed for grip click: %d", error);
-    }
-
-    error = vr::VRDriverInput()->CreateBooleanComponent(container, "/input/system/click", &input_handles_[Component_System_Click]);
-    if (error != vr::VRInputError_None) {
-        DriverLog("CreateBooleanComponent failed for system click: %d", error);
-    }
-
-    error = vr::VRDriverInput()->CreateBooleanComponent(container, "/input/application_menu/click", &input_handles_[Component_ApplicationMenu_Click]);
-    if (error != vr::VRInputError_None) {
-        DriverLog("CreateBooleanComponent failed for application menu click: %d", error);
-    }
-
-    error = vr::VRDriverInput()->CreateHapticComponent(container, "/output/haptic", &input_handles_[Component_Haptic]);
-    if (error != vr::VRInputError_None) {
-        DriverLog("CreateHapticComponent failed: %d", error);
-    }
+	// Let's create our haptic component.
+	// These are global across the device, and you can only have one per device.
+	vr::VRDriverInput()->CreateHapticComponent( container, "/output/haptic", &input_handles_[ MyComponent_haptic ] );
 
     return vr::VRInitError_None;
 }
@@ -173,17 +137,12 @@ void VirtualControllerDriver::RunFrame()
     std::lock_guard<std::mutex> lock(input_mutex_);
     
     // Update button states
-    vr::VRDriverInput()->UpdateBooleanComponent(input_handles_[Component_Trigger_Click], button_states_[Component_Trigger_Click], 0);
-    vr::VRDriverInput()->UpdateBooleanComponent(input_handles_[Component_Trackpad_Touch], button_states_[Component_Trackpad_Touch], 0);
-    vr::VRDriverInput()->UpdateBooleanComponent(input_handles_[Component_Trackpad_Click], button_states_[Component_Trackpad_Click], 0);
-    vr::VRDriverInput()->UpdateBooleanComponent(input_handles_[Component_Grip_Click], button_states_[Component_Grip_Click], 0);
-    vr::VRDriverInput()->UpdateBooleanComponent(input_handles_[Component_System_Click], button_states_[Component_System_Click], 0);
-    vr::VRDriverInput()->UpdateBooleanComponent(input_handles_[Component_ApplicationMenu_Click], button_states_[Component_ApplicationMenu_Click], 0);
+    vr::VRDriverInput()->UpdateBooleanComponent(input_handles_[MyComponent_a_touch], button_states_[MyComponent_a_touch], 0);
+    vr::VRDriverInput()->UpdateBooleanComponent(input_handles_[MyComponent_a_click], button_states_[MyComponent_a_click], 0);
+    vr::VRDriverInput()->UpdateBooleanComponent(input_handles_[MyComponent_trigger_click], button_states_[MyComponent_trigger_click], 0);
     
     // Update analog values
-    vr::VRDriverInput()->UpdateScalarComponent(input_handles_[Component_Trigger_Value], analog_values_[Component_Trigger_Value], 0);
-    vr::VRDriverInput()->UpdateScalarComponent(input_handles_[Component_Trackpad_X], analog_values_[Component_Trackpad_X], 0);
-    vr::VRDriverInput()->UpdateScalarComponent(input_handles_[Component_Trackpad_Y], analog_values_[Component_Trackpad_Y], 0);
+    vr::VRDriverInput()->UpdateScalarComponent(input_handles_[MyComponent_trigger_value], analog_values_[MyComponent_trigger_value], 0);
 }
 
 void VirtualControllerDriver::ProcessEvent(const vr::VREvent_t &vrevent)
@@ -191,7 +150,7 @@ void VirtualControllerDriver::ProcessEvent(const vr::VREvent_t &vrevent)
     // Handle haptic events
     if (vrevent.eventType == vr::VREvent_Input_HapticVibration)
     {
-        if (vrevent.data.hapticVibration.componentHandle == input_handles_[Component_Haptic])
+        if (vrevent.data.hapticVibration.componentHandle == input_handles_[MyComponent_haptic])
         {
             float duration = vrevent.data.hapticVibration.fDurationSeconds;
             float frequency = vrevent.data.hapticVibration.fFrequency;
@@ -225,6 +184,8 @@ void VirtualControllerDriver::UpdatePose(const vr::HmdQuaternion_t &orientation,
     current_pose_.vecAngularVelocity[0] = angularVelocity.v[0];
     current_pose_.vecAngularVelocity[1] = angularVelocity.v[1];
     current_pose_.vecAngularVelocity[2] = angularVelocity.v[2];
+
+    current_pose_.result = vr::TrackingResult_Running_OK;
     
     // Submit updated pose to SteamVR
     if (is_active_ && controller_index_ != vr::k_unTrackedDeviceIndexInvalid)
@@ -235,7 +196,7 @@ void VirtualControllerDriver::UpdatePose(const vr::HmdQuaternion_t &orientation,
 
 void VirtualControllerDriver::UpdateButtonState(VirtualControllerComponent component, bool state)
 {
-    if (component >= Component_MAX) {
+    if (component >= MyComponent_MAX) {
         return;
     }
     
@@ -245,7 +206,7 @@ void VirtualControllerDriver::UpdateButtonState(VirtualControllerComponent compo
 
 void VirtualControllerDriver::UpdateAnalogValue(VirtualControllerComponent component, float value)
 {
-    if (component >= Component_MAX) {
+    if (component >= MyComponent_MAX) {
         return;
     }
     

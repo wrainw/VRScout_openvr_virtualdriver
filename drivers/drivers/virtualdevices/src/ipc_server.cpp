@@ -355,21 +355,15 @@ void IPCServer::HandleControllerButtonUpdate(const std::string& json_data, bool 
         return;
     }
     
-    // Extract button states
+    // Extract button states based on the new layout
+    bool a_touch = ExtractJsonBool(json_data, "a_touch");
+    bool a_click = ExtractJsonBool(json_data, "a_click");
     bool trigger_click = ExtractJsonBool(json_data, "trigger_click");
-    bool trackpad_touch = ExtractJsonBool(json_data, "trackpad_touch");
-    bool trackpad_click = ExtractJsonBool(json_data, "trackpad_click");
-    bool grip_click = ExtractJsonBool(json_data, "grip_click");
-    bool system_click = ExtractJsonBool(json_data, "system_click");
-    bool menu_click = ExtractJsonBool(json_data, "menu_click");
     
-    // Update controller button states
-    controller->UpdateButtonState(Component_Trigger_Click, trigger_click);
-    controller->UpdateButtonState(Component_Trackpad_Touch, trackpad_touch);
-    controller->UpdateButtonState(Component_Trackpad_Click, trackpad_click);
-    controller->UpdateButtonState(Component_Grip_Click, grip_click);
-    controller->UpdateButtonState(Component_System_Click, system_click);
-    controller->UpdateButtonState(Component_ApplicationMenu_Click, menu_click);
+    // Update controller button states with new component layout
+    controller->UpdateButtonState(MyComponent_a_touch, a_touch);
+    controller->UpdateButtonState(MyComponent_a_click, a_click);
+    controller->UpdateButtonState(MyComponent_trigger_click, trigger_click);
 }
 
 void IPCServer::HandleControllerAnalogUpdate(const std::string& json_data, bool is_left)
@@ -380,13 +374,9 @@ void IPCServer::HandleControllerAnalogUpdate(const std::string& json_data, bool 
         return;
     }
     
-    // Extract analog values
+    // Extract analog values based on the new layout
     double trigger_value = ExtractJsonDouble(json_data, "trigger_value");
-    double trackpad_x = ExtractJsonDouble(json_data, "trackpad_x");
-    double trackpad_y = ExtractJsonDouble(json_data, "trackpad_y");
     
-    // Update controller analog values
-    controller->UpdateAnalogValue(Component_Trigger_Value, static_cast<float>(trigger_value));
-    controller->UpdateAnalogValue(Component_Trackpad_X, static_cast<float>(trackpad_x));
-    controller->UpdateAnalogValue(Component_Trackpad_Y, static_cast<float>(trackpad_y));
+    // Update controller analog values with new component layout
+    controller->UpdateAnalogValue(MyComponent_trigger_value, static_cast<float>(trigger_value));
 }

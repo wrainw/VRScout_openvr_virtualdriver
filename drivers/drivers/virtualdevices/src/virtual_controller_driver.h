@@ -12,23 +12,15 @@
 // Controller input components
 enum VirtualControllerComponent
 {
-    Component_Trigger_Value,
-    Component_Trigger_Click,
-    
-    Component_Trackpad_X,
-    Component_Trackpad_Y,
-    Component_Trackpad_Touch,
-    Component_Trackpad_Click,
-    
-    Component_Grip_Click,
-    
-    Component_System_Click,
-    
-    Component_ApplicationMenu_Click,
-    
-    Component_Haptic,
-    
-    Component_MAX
+    MyComponent_a_touch,
+	MyComponent_a_click,
+
+	MyComponent_trigger_value,
+	MyComponent_trigger_click,
+
+	MyComponent_haptic,
+
+	MyComponent_MAX
 };
 
 //-----------------------------------------------------------------------------
@@ -68,7 +60,7 @@ private:
     std::string model_number_;
     std::string serial_number_;
     
-    std::array<vr::VRInputComponentHandle_t, Component_MAX> input_handles_;
+    std::array<vr::VRInputComponentHandle_t, MyComponent_MAX> input_handles_;
     
     std::atomic<bool> is_active_;
     
@@ -78,6 +70,6 @@ private:
     
     // Button and analog state with mutex for thread safety
     std::mutex input_mutex_;
-    std::array<bool, Component_MAX> button_states_;
-    std::array<float, Component_MAX> analog_values_;
+    std::array<bool, MyComponent_MAX> button_states_;
+    std::array<float, MyComponent_MAX> analog_values_;
 };
