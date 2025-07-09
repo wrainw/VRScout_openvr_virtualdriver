@@ -11,7 +11,6 @@ set(SOURCES
     src/virtual_controller_driver.cpp
     src/ipc_server.cpp
     src/hmd_driver_factory.cpp
-    src/driverlog.cpp
 )
 
 set(HEADERS
@@ -19,16 +18,16 @@ set(HEADERS
     src/virtual_hmd_driver.h
     src/virtual_controller_driver.h
     src/ipc_server.h
-    src/driverlog.h
 )
 
-# Add the util_vrmath library
+# Add the util libraries
 add_subdirectory("${UTILS_DIR}/vrmath" "${CMAKE_BINARY_DIR}/utils/vrmath")
+add_subdirectory("${UTILS_DIR}/driverlog" "${CMAKE_BINARY_DIR}/utils/driverlog")
 
 add_library(${PROJECT_NAME} SHARED ${SOURCES} ${HEADERS})
 
-# Link against the util_vrmath library
-target_link_libraries(${PROJECT_NAME} PRIVATE util_vrmath)
+# Link against the util libraries
+target_link_libraries(${PROJECT_NAME} PRIVATE util_vrmath util_driverlog)
 
 target_include_directories(${PROJECT_NAME} PRIVATE
     ${OPENVR_INCLUDE_DIR}
@@ -51,7 +50,7 @@ set_target_properties(${PROJECT_NAME} PROPERTIES
 set(DRIVER_OUTPUT_DIR "${CMAKE_BINARY_DIR}/../../output/drivers/${PROJECT_NAME}")
 add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E make_directory "${DRIVER_OUTPUT_DIR}/bin/win64"
-    COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:${PROJECT_NAME}> "${DRIVER_OUTPUT_DIR}/bin/win64/${PROJECT_NAME}.dll"
+    COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:${PROJECT_NAME}> "${DRIVER_OUTPUT_DIR}/bin/win64/driver_${PROJECT_NAME}.dll"
     COMMAND ${CMAKE_COMMAND} -E make_directory "${DRIVER_OUTPUT_DIR}/resources"
     COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_CURRENT_SOURCE_DIR}/driver.vrdrivermanifest" "${DRIVER_OUTPUT_DIR}/driver.vrdrivermanifest"
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/resources" "${DRIVER_OUTPUT_DIR}/resources"
