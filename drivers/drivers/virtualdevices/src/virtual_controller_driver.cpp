@@ -32,12 +32,14 @@ VirtualControllerDriver::VirtualControllerDriver(vr::ETrackedControllerRole role
         serial_number_.c_str());
 
     // Initialize pose data
-    current_pose_ = {};
+    vr::DriverPose_t current_pose_ = { 0 };
+    
+    // These need to be set to be valid quaternions. The device won't appear otherwise.
+    current_pose_.qWorldFromDriverRotation.w = 1.f;
+    current_pose_.qDriverFromHeadRotation.w = 1.f;
+    
     current_pose_.poseIsValid = true;
     current_pose_.deviceIsConnected = true;
-    current_pose_.qWorldFromDriverRotation = HmdQuaternion_Init(1, 0, 0, 0);
-    current_pose_.qDriverFromHeadRotation = HmdQuaternion_Init(1, 0, 0, 0);
-    current_pose_.qRotation = HmdQuaternion_Init(1, 0, 0, 0);
 
     // Initialize button and analog states
     for (int i = 0; i < Component_MAX; i++) {

@@ -75,6 +75,14 @@ vr::DistortionCoordinates_t VirtualHMDDisplayComponent::ComputeDistortion(vr::EV
     return coordinates;
 }
 
+bool VirtualHMDDisplayComponent::ComputeInverseDistortion(vr::HmdVector2_t *pResult, vr::EVREye eEye, uint32_t unChannel, float fU, float fV)
+{
+    // For a virtual HMD with no distortion, the inverse is the same as the input
+    pResult->v[0] = fU;
+    pResult->v[1] = fV;
+    return true;
+}
+
 void VirtualHMDDisplayComponent::GetWindowBounds(int32_t *pnX, int32_t *pnY, uint32_t *pnWidth, uint32_t *pnHeight)
 {
     *pnX = config_.window_x;
@@ -115,12 +123,15 @@ VirtualHMDDriver::VirtualHMDDriver()
     display_component_ = std::make_unique<VirtualHMDDisplayComponent>(display_config);
 
     // Initialize pose data
-    current_pose_ = {};
+    vr::DriverPose_t current_pose_ = {};
+
+    // These need to be set to be valid quaternions. The device won't appear otherwise.
+    current_pose_.qWorldFromDriverRotation.w = 1.f;
+    current_pose_.qDriverFromHeadRotation.w = 1.f;
+    current_pose_.qRotation.w = 1.f;
+    
     current_pose_.poseIsValid = true;
     current_pose_.deviceIsConnected = true;
-    current_pose_.qWorldFromDriverRotation = HmdQuaternion_Init(1, 0, 0, 0);
-    current_pose_.qDriverFromHeadRotation = HmdQuaternion_Init(1, 0, 0, 0);
-    current_pose_.qRotation = HmdQuaternion_Init(1, 0, 0, 0);
 }
 
 VirtualHMDDriver::~VirtualHMDDriver()
