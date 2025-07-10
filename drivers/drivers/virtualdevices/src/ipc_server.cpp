@@ -9,6 +9,30 @@
 #include <thread>
 #include <chrono>
 
+// Helper function to convert Windows error codes to readable messages
+std::string GetLastErrorAsString(DWORD errorMessageID)
+{
+    if (errorMessageID == 0) {
+        return "No error";
+    }
+    
+    LPSTR messageBuffer = nullptr;
+    size_t size = FormatMessageA(
+        FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
+        NULL,
+        errorMessageID,
+        MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
+        (LPSTR)&messageBuffer,
+        0,
+        NULL
+    );
+    
+    std::string message(messageBuffer, size);
+    LocalFree(messageBuffer);
+    
+    return message;
+}
+
 // Simple JSON parsing - in a real implementation, you might want to use a proper JSON library
 #include <string>
 #include <map>
@@ -104,14 +128,16 @@ void IPCServer::ServerThread()
     while (running_)
     {
         // Wait for client connection
-        DriverLog("Waiting for client connection...");
+        DriverLog("Waiting for client connection on pipe: %s", PIPE_NAME);
         BOOL connected = ConnectNamedPipe(ipc_handle_, NULL);
         
         if (!connected && GetLastError() != ERROR_PIPE_CONNECTED)
         {
-            DriverLog("Failed to connect to client: %d", GetLastError());
+            DWORD error = GetLastError();
+            DriverLog("Failed to connect to client. Error code: %d, Error message: %s", error, GetLastErrorAsString(error).c_str());
             
             // Recreate the pipe
+            DriverLog("Recreating the named pipe...");
             CloseHandle(ipc_handle_);
             ipc_handle_ = CreateNamedPipeA(
                 PIPE_NAME,
@@ -122,14 +148,37 @@ void IPCServer::ServerThread()
             
             if (ipc_handle_ == INVALID_HANDLE_VALUE)
             {
-                DriverLog("Failed to recreate named pipe: %d", GetLastError());
+                error = GetLastError();
+                DriverLog("Failed to recreate named pipe. Error code: %d, Error message: %s", 
+                          error, GetLastErrorAsString(error).c_str());
                 break;
             }
             
             continue;
         }
         
-        DriverLog("Client connected");
+        DriverLog("Client connected successfully! Checking device status:");
+        // Log the status of all devices
+        if (hmd_) {
+            DriverLog("HMD status - Active: %s, Device Index: %u", 
+                      hmd_->IsActive() ? "true" : "false", hmd_->GetDeviceIndex());
+        } else {
+            DriverLog("HMD is null!");
+        }
+        
+        if (left_controller_) {
+            DriverLog("Left controller status - Active: %s, Device Index: %u", 
+                      left_controller_->IsActive() ? "true" : "false", left_controller_->GetDeviceIndex());
+        } else {
+            DriverLog("Left controller is null!");
+        }
+        
+        if (right_controller_) {
+            DriverLog("Right controller status - Active: %s, Device Index: %u", 
+                      right_controller_->IsActive() ? "true" : "false", right_controller_->GetDeviceIndex());
+        } else {
+            DriverLog("Right controller is null!");
+        }
         
         // Read messages from client
         while (running_)
@@ -148,7 +197,22 @@ void IPCServer::ServerThread()
                 DWORD error = GetLastError();
                 if (error == ERROR_BROKEN_PIPE)
                 {
-                    DriverLog("Client disconnected");
+                    DriverLog("Client disconnected. Checking device status after disconnect:");
+                    // Log the status of all devices after disconnect
+                    if (hmd_) {
+                        DriverLog("HMD status - Active: %s, Device Index: %u", 
+                                  hmd_->IsActive() ? "true" : "false", hmd_->GetDeviceIndex());
+                    }
+                    
+                    if (left_controller_) {
+                        DriverLog("Left controller status - Active: %s, Device Index: %u", 
+                                  left_controller_->IsActive() ? "true" : "false", left_controller_->GetDeviceIndex());
+                    }
+                    
+                    if (right_controller_) {
+                        DriverLog("Right controller status - Active: %s, Device Index: %u", 
+                                  right_controller_->IsActive() ? "true" : "false", right_controller_->GetDeviceIndex());
+                    }
                 }
                 else
                 {
@@ -236,32 +300,42 @@ void IPCServer::HandleMessage(const std::string& message)
     // Extract command type
     std::string commandType = ExtractJsonValue(message, "command");
     
+    // Log the received message
+    DriverLog("Received message: %s", message.c_str());
+    
     if (commandType == "hmd_pose")
     {
+        DriverLog("Processing HMD pose update");
         HandleHMDPoseUpdate(message);
     }
     else if (commandType == "left_controller_pose")
     {
+        DriverLog("Processing left controller pose update");
         HandleControllerPoseUpdate(message, true);
     }
     else if (commandType == "right_controller_pose")
     {
+        DriverLog("Processing right controller pose update");
         HandleControllerPoseUpdate(message, false);
     }
     else if (commandType == "left_controller_input")
     {
+        DriverLog("Processing left controller button update");
         HandleControllerButtonUpdate(message, true);
     }
     else if (commandType == "right_controller_input")
     {
+        DriverLog("Processing right controller button update");
         HandleControllerButtonUpdate(message, false);
     }
     else if (commandType == "left_controller_analog")
     {
+        DriverLog("Processing left controller analog update");
         HandleControllerAnalogUpdate(message, true);
     }
     else if (commandType == "right_controller_analog")
     {
+        DriverLog("Processing right controller analog update");
         HandleControllerAnalogUpdate(message, false);
     }
     else
@@ -274,6 +348,7 @@ void IPCServer::HandleHMDPoseUpdate(const std::string& json_data)
 {
     if (!hmd_)
     {
+        DriverLog("Error: HMD is null for pose update");
         return;
     }
     
@@ -297,6 +372,11 @@ void IPCServer::HandleHMDPoseUpdate(const std::string& json_data)
     double ang_vel_x = ExtractJsonDouble(json_data, "ang_vel_x");
     double ang_vel_y = ExtractJsonDouble(json_data, "ang_vel_y");
     double ang_vel_z = ExtractJsonDouble(json_data, "ang_vel_z");
+    
+    // Log the extracted pose data
+    DriverLog("HMD pose - Position: [%.3f, %.3f, %.3f], Orientation: [%.3f, %.3f, %.3f, %.3f]",
+              pos_x, pos_y, pos_z,
+              quat_w, quat_x, quat_y, quat_z);
     
     // Create data structures for the HMD driver
     vr::HmdQuaternion_t orientation = {quat_w, quat_x, quat_y, quat_z};
@@ -306,6 +386,9 @@ void IPCServer::HandleHMDPoseUpdate(const std::string& json_data)
     
     // Update HMD pose
     hmd_->UpdatePose(orientation, position, velocity, angularVelocity);
+    
+    // Log the device index to verify it's valid
+    DriverLog("HMD device index: %u", hmd_->GetDeviceIndex());
 }
 
 void IPCServer::HandleControllerPoseUpdate(const std::string& json_data, bool is_left)
@@ -313,6 +396,7 @@ void IPCServer::HandleControllerPoseUpdate(const std::string& json_data, bool is
     VirtualControllerDriver* controller = is_left ? left_controller_ : right_controller_;
     if (!controller)
     {
+        DriverLog("Error: %s controller is null for pose update", is_left ? "Left" : "Right");
         return;
     }
     
@@ -337,6 +421,12 @@ void IPCServer::HandleControllerPoseUpdate(const std::string& json_data, bool is
     double ang_vel_y = ExtractJsonDouble(json_data, "ang_vel_y");
     double ang_vel_z = ExtractJsonDouble(json_data, "ang_vel_z");
     
+    // Log the extracted pose data
+    DriverLog("%s controller pose - Position: [%.3f, %.3f, %.3f], Orientation: [%.3f, %.3f, %.3f, %.3f]",
+              is_left ? "Left" : "Right",
+              pos_x, pos_y, pos_z,
+              quat_w, quat_x, quat_y, quat_z);
+    
     // Create data structures for the controller driver
     vr::HmdQuaternion_t orientation = {quat_w, quat_x, quat_y, quat_z};
     vr::HmdVector3d_t position = {pos_x, pos_y, pos_z};
@@ -345,6 +435,11 @@ void IPCServer::HandleControllerPoseUpdate(const std::string& json_data, bool is
     
     // Update controller pose
     controller->UpdatePose(orientation, position, velocity, angularVelocity);
+    
+    // Log the device index and tracking status
+    DriverLog("%s controller index for pose update: %u", 
+              is_left ? "Left" : "Right", 
+              controller->GetDeviceIndex());
 }
 
 void IPCServer::HandleControllerButtonUpdate(const std::string& json_data, bool is_left)
@@ -352,6 +447,7 @@ void IPCServer::HandleControllerButtonUpdate(const std::string& json_data, bool 
     VirtualControllerDriver* controller = is_left ? left_controller_ : right_controller_;
     if (!controller)
     {
+        DriverLog("Error: %s controller is null", is_left ? "Left" : "Right");
         return;
     }
     
@@ -360,10 +456,22 @@ void IPCServer::HandleControllerButtonUpdate(const std::string& json_data, bool 
     bool a_click = ExtractJsonBool(json_data, "a_click");
     bool trigger_click = ExtractJsonBool(json_data, "trigger_click");
     
+    // Log the extracted button states
+    DriverLog("%s controller button states - a_touch: %s, a_click: %s, trigger_click: %s",
+              is_left ? "Left" : "Right",
+              a_touch ? "true" : "false",
+              a_click ? "true" : "false",
+              trigger_click ? "true" : "false");
+    
     // Update controller button states with new component layout
     controller->UpdateButtonState(MyComponent_a_touch, a_touch);
     controller->UpdateButtonState(MyComponent_a_click, a_click);
     controller->UpdateButtonState(MyComponent_trigger_click, trigger_click);
+    
+    // Log the device index to verify it's valid
+    DriverLog("%s controller index: %u", 
+              is_left ? "Left" : "Right", 
+              controller->GetDeviceIndex());
 }
 
 void IPCServer::HandleControllerAnalogUpdate(const std::string& json_data, bool is_left)
@@ -371,12 +479,22 @@ void IPCServer::HandleControllerAnalogUpdate(const std::string& json_data, bool 
     VirtualControllerDriver* controller = is_left ? left_controller_ : right_controller_;
     if (!controller)
     {
+        DriverLog("Error: %s controller is null for analog update", is_left ? "Left" : "Right");
         return;
     }
     
     // Extract analog values based on the new layout
     double trigger_value = ExtractJsonDouble(json_data, "trigger_value");
     
+    // Log the extracted analog values
+    DriverLog("%s controller analog values - trigger_value: %.3f",
+              is_left ? "Left" : "Right", trigger_value);
+    
     // Update controller analog values with new component layout
     controller->UpdateAnalogValue(MyComponent_trigger_value, static_cast<float>(trigger_value));
+    
+    // Log the device index to verify it's valid
+    DriverLog("%s controller index for analog update: %u", 
+              is_left ? "Left" : "Right", 
+              controller->GetDeviceIndex());
 }

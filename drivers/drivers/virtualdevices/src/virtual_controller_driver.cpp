@@ -9,6 +9,12 @@ static const char *virtual_controller_main_settings_section = "driver_virtualdev
 static const char *virtual_controller_left_settings_section = "virtualdevices_left_controller";
 static const char *virtual_controller_right_settings_section = "virtualdevices_right_controller";
 
+// Track pose update frequency for controllers
+static std::chrono::steady_clock::time_point s_lastLeftControllerPoseUpdate = std::chrono::steady_clock::now();
+static std::chrono::steady_clock::time_point s_lastRightControllerPoseUpdate = std::chrono::steady_clock::now();
+static int s_leftControllerPoseUpdateCount = 0;
+static int s_rightControllerPoseUpdateCount = 0;
+
 VirtualControllerDriver::VirtualControllerDriver(vr::ETrackedControllerRole role)
     : controller_index_(vr::k_unTrackedDeviceIndexInvalid), controller_role_(role), is_active_(false)
 {
@@ -127,6 +133,10 @@ const std::string &VirtualControllerDriver::GetSerialNumber() const
     return serial_number_;
 }
 
+// Track input update frequency
+static std::chrono::steady_clock::time_point s_lastInputUpdateLog = std::chrono::steady_clock::now();
+static int s_inputUpdateCount = 0;
+
 void VirtualControllerDriver::RunFrame()
 {
     if (!is_active_) {
@@ -135,6 +145,34 @@ void VirtualControllerDriver::RunFrame()
 
     // Update all input components with their current values
     std::lock_guard<std::mutex> lock(input_mutex_);
+    
+    // Track input updates
+    s_inputUpdateCount++;
+    auto now = std::chrono::steady_clock::now();
+    auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(now - s_lastInputUpdateLog).count();
+    
+    // Log input update frequency every 5 seconds
+    if (elapsed >= 5) {
+        bool isLeft = (serial_number_.find("CTRL_L") != std::string::npos);
+        DriverLog("%s controller input update frequency: %d updates in %d seconds (%.2f Hz)", 
+                  isLeft ? "Left" : "Right",
+                  s_inputUpdateCount, elapsed, 
+                  static_cast<float>(s_inputUpdateCount) / elapsed);
+        
+        // Log current button and analog states
+        DriverLog("%s controller button states - a_touch: %s, a_click: %s, trigger_click: %s",
+                  isLeft ? "Left" : "Right",
+                  button_states_[MyComponent_a_touch] ? "true" : "false",
+                  button_states_[MyComponent_a_click] ? "true" : "false",
+                  button_states_[MyComponent_trigger_click] ? "true" : "false");
+        
+        DriverLog("%s controller analog values - trigger_value: %.3f",
+                  isLeft ? "Left" : "Right",
+                  analog_values_[MyComponent_trigger_value]);
+        
+        s_inputUpdateCount = 0;
+        s_lastInputUpdateLog = now;
+    }
     
     // Update button states
     vr::VRDriverInput()->UpdateBooleanComponent(input_handles_[MyComponent_a_touch], button_states_[MyComponent_a_touch], 0);
@@ -165,32 +203,80 @@ void VirtualControllerDriver::ProcessEvent(const vr::VREvent_t &vrevent)
     }
 }
 
-void VirtualControllerDriver::UpdatePose(const vr::HmdQuaternion_t &orientation, const vr::HmdVector3d_t &position,
+void VirtualControllerDriver::UpdatePose(const vr::HmdQuaternion_t &orientation, const vr::HmdVector3d_t &position, 
                                        const vr::HmdVector3d_t &velocity, const vr::HmdVector3d_t &angularVelocity)
 {
     std::lock_guard<std::mutex> lock(pose_mutex_);
     
-    // Update pose with the provided data
-    current_pose_.qRotation = orientation;
-    
+    // Update position
     current_pose_.vecPosition[0] = position.v[0];
     current_pose_.vecPosition[1] = position.v[1];
     current_pose_.vecPosition[2] = position.v[2];
     
+    // Update orientation
+    current_pose_.qRotation.w = orientation.w;
+    current_pose_.qRotation.x = orientation.x;
+    current_pose_.qRotation.y = orientation.y;
+    current_pose_.qRotation.z = orientation.z;
+    
+    // Update velocity
     current_pose_.vecVelocity[0] = velocity.v[0];
     current_pose_.vecVelocity[1] = velocity.v[1];
     current_pose_.vecVelocity[2] = velocity.v[2];
     
+    // Update angular velocity
     current_pose_.vecAngularVelocity[0] = angularVelocity.v[0];
     current_pose_.vecAngularVelocity[1] = angularVelocity.v[1];
     current_pose_.vecAngularVelocity[2] = angularVelocity.v[2];
-
+    
+    // Mark the pose as valid
+    current_pose_.poseIsValid = true;
     current_pose_.result = vr::TrackingResult_Running_OK;
     
-    // Submit updated pose to SteamVR
-    if (is_active_ && controller_index_ != vr::k_unTrackedDeviceIndexInvalid)
+    // Log pose update frequency based on controller type (left or right)
+    bool isLeft = (serial_number_.find("CTRL_L") != std::string::npos);
+    auto now = std::chrono::steady_clock::now();
+    
+    if (isLeft) {
+        s_leftControllerPoseUpdateCount++;
+        auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(now - s_lastLeftControllerPoseUpdate).count();
+        if (elapsed >= 5) { // Log every 5 seconds
+            DriverLog("Left controller pose update frequency: %d updates in %d seconds (%.2f Hz)", 
+                      s_leftControllerPoseUpdateCount, elapsed, 
+                      static_cast<float>(s_leftControllerPoseUpdateCount) / elapsed);
+            s_leftControllerPoseUpdateCount = 0;
+            s_lastLeftControllerPoseUpdate = now;
+        }
+    } else {
+        s_rightControllerPoseUpdateCount++;
+        auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(now - s_lastRightControllerPoseUpdate).count();
+        if (elapsed >= 5) { // Log every 5 seconds
+            DriverLog("Right controller pose update frequency: %d updates in %d seconds (%.2f Hz)", 
+                      s_rightControllerPoseUpdateCount, elapsed, 
+                      static_cast<float>(s_rightControllerPoseUpdateCount) / elapsed);
+            s_rightControllerPoseUpdateCount = 0;
+            s_lastRightControllerPoseUpdate = now;
+        }
+    }
+    
+    // Tell the driver that a new pose is available
+    if (is_active_)
     {
         vr::VRServerDriverHost()->TrackedDevicePoseUpdated(controller_index_, current_pose_, sizeof(vr::DriverPose_t));
+        // Log occasional detailed pose information
+        if ((isLeft && s_leftControllerPoseUpdateCount % 100 == 0) || 
+            (!isLeft && s_rightControllerPoseUpdateCount % 100 == 0)) { // Log every 100 updates
+            DriverLog("%s controller pose detail - Position: [%.3f, %.3f, %.3f], Valid: %s, Result: %d", 
+                      isLeft ? "Left" : "Right",
+                      position.v[0], position.v[1], position.v[2],
+                      current_pose_.poseIsValid ? "true" : "false",
+                      current_pose_.result);
+        }
+    }
+    else
+    {
+        DriverLog("Warning: %s controller pose updated while device is not active!", 
+                  isLeft ? "Left" : "Right");
     }
 }
 

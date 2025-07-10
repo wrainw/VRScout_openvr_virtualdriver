@@ -269,17 +269,19 @@ public class OpenVRDeviceController : MonoBehaviour
         {
             // Create JSON message
             string controllerType = isLeft ? "left_controller_input" : "right_controller_input";
+            
+            // Map our buttons to what the IPC server expects
+            // The IPC server only processes "a_touch", "a_click", and "trigger_click"
+            // We'll map trackpadTouch to a_touch and trackpadClick to a_click
             string json = $"{{\"command\":\"{controllerType}\"," +
-                          $"\"trigger_click\":{triggerClick.ToString().ToLower()}," +
-                          $"\"trackpad_touch\":{trackpadTouch.ToString().ToLower()}," +
-                          $"\"trackpad_click\":{trackpadClick.ToString().ToLower()}," +
-                          $"\"grip_click\":{gripClick.ToString().ToLower()}," +
-                          $"\"system_click\":{systemClick.ToString().ToLower()}," +
-                          $"\"menu_click\":{menuClick.ToString().ToLower()}" +
+                          $"\"a_touch\":{trackpadTouch.ToString().ToLower()}," +
+                          $"\"a_click\":{trackpadClick.ToString().ToLower()}," +
+                          $"\"trigger_click\":{triggerClick.ToString().ToLower()}" +
                           $"}}";
             
             // Send message
             pipeWriter.WriteLine(json);
+            LogDebug($"Sent button state: {json}");
         }
         catch (Exception e)
         {
@@ -297,14 +299,15 @@ public class OpenVRDeviceController : MonoBehaviour
         {
             // Create JSON message
             string controllerType = isLeft ? "left_controller_analog" : "right_controller_analog";
+            
+            // The IPC server only processes "trigger_value", so we'll only send that
             string json = $"{{\"command\":\"{controllerType}\"," +
-                          $"\"trigger_value\":{triggerValue}," +
-                          $"\"trackpad_x\":{trackpadX}," +
-                          $"\"trackpad_y\":{trackpadY}" +
+                          $"\"trigger_value\":{triggerValue}" +
                           $"}}";
             
             // Send message
             pipeWriter.WriteLine(json);
+            LogDebug($"Sent analog values: {json}");
         }
         catch (Exception e)
         {

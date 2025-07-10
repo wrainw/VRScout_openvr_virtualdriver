@@ -42,6 +42,8 @@ public:
 
     // Custom methods
     const std::string &GetSerialNumber() const;
+    uint32_t GetDeviceIndex() const { return controller_index_; }
+    bool IsActive() const { return is_active_; }
     void RunFrame();
     void ProcessEvent(const vr::VREvent_t &vrevent);
     

@@ -220,34 +220,66 @@ void VirtualHMDDriver::ProcessEvent(const vr::VREvent_t &vrevent)
     // Process any events relevant to the HMD
 }
 
-void VirtualHMDDriver::UpdatePose(const vr::HmdQuaternion_t &orientation, const vr::HmdVector3d_t &position,
-                                 const vr::HmdVector3d_t &velocity, const vr::HmdVector3d_t &angularVelocity)
+// Track pose update frequency
+static std::chrono::steady_clock::time_point s_lastHmdPoseUpdate = std::chrono::steady_clock::now();
+static int s_hmdPoseUpdateCount = 0;
+
+void VirtualHMDDriver::UpdatePose(const vr::HmdQuaternion_t &orientation, const vr::HmdVector3d_t &position, 
+                             const vr::HmdVector3d_t &velocity, const vr::HmdVector3d_t &angularVelocity)
 {
     std::lock_guard<std::mutex> lock(pose_mutex_);
     
-    // Update pose with the provided data
-    current_pose_.qRotation = orientation;
-    
+    // Update position
     current_pose_.vecPosition[0] = position.v[0];
     current_pose_.vecPosition[1] = position.v[1];
     current_pose_.vecPosition[2] = position.v[2];
     
+    // Update orientation
+    current_pose_.qRotation.w = orientation.w;
+    current_pose_.qRotation.x = orientation.x;
+    current_pose_.qRotation.y = orientation.y;
+    current_pose_.qRotation.z = orientation.z;
+    
+    // Update velocity
     current_pose_.vecVelocity[0] = velocity.v[0];
     current_pose_.vecVelocity[1] = velocity.v[1];
     current_pose_.vecVelocity[2] = velocity.v[2];
     
+    // Update angular velocity
     current_pose_.vecAngularVelocity[0] = angularVelocity.v[0];
     current_pose_.vecAngularVelocity[1] = angularVelocity.v[1];
     current_pose_.vecAngularVelocity[2] = angularVelocity.v[2];
-
-    current_pose_.result = vr::TrackingResult_Running_OK;
-
-    // For HMDs we want to apply rotation/motion prediction
-    current_pose_.shouldApplyHeadModel = true;
     
-    // Submit updated pose to SteamVR
-    if (is_active_ && device_index_ != vr::k_unTrackedDeviceIndexInvalid)
+    // Mark the pose as valid
+    current_pose_.poseIsValid = true;
+    current_pose_.result = vr::TrackingResult_Running_OK;
+    
+    // Log pose update frequency
+    s_hmdPoseUpdateCount++;
+    auto now = std::chrono::steady_clock::now();
+    auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(now - s_lastHmdPoseUpdate).count();
+    if (elapsed >= 5) { // Log every 5 seconds
+        DriverLog("HMD pose update frequency: %d updates in %d seconds (%.2f Hz)", 
+                  s_hmdPoseUpdateCount, elapsed, 
+                  static_cast<float>(s_hmdPoseUpdateCount) / elapsed);
+        s_hmdPoseUpdateCount = 0;
+        s_lastHmdPoseUpdate = now;
+    }
+    
+    // Tell the driver that a new pose is available
+    if (is_active_)
     {
         vr::VRServerDriverHost()->TrackedDevicePoseUpdated(device_index_, current_pose_, sizeof(vr::DriverPose_t));
+        // Log occasional detailed pose information
+        if (s_hmdPoseUpdateCount % 100 == 0) { // Log every 100 updates
+            DriverLog("HMD pose detail - Position: [%.3f, %.3f, %.3f], Valid: %s, Result: %d", 
+                      position.v[0], position.v[1], position.v[2],
+                      current_pose_.poseIsValid ? "true" : "false",
+                      current_pose_.result);
+        }
+    }
+    else
+    {
+        DriverLog("Warning: HMD pose updated while device is not active!");
     }
 }
