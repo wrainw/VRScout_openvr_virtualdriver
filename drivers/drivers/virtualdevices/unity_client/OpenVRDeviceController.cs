@@ -297,10 +297,20 @@ public class OpenVRDeviceController : MonoBehaviour
     }
 
     // Send controller button state to the server
-    private void SendControllerButtonState(bool isLeft, bool trigger_click, bool a_touch, 
-                                        bool a_click, bool gripClick, bool systemClick, bool menuClick)
+    private void SendControllerButtonState(
+        bool isLeft, 
+        bool a_touch = false, bool a_click = false, 
+        bool b_touch = false, bool b_click = false,
+        bool trigger_touch = false, bool trigger_click = false, 
+        bool grip_touch = false, bool grip_click = false,
+        bool system_touch = false, bool system_click = false,
+        bool joystick_touch = false, bool joystick_click = false,
+        bool thumbrest_touch = false)
     {
-        if (!isConnected) return;
+        if (!isConnected)
+        {
+            return;
+        }
 
         try
         {
@@ -310,12 +320,32 @@ public class OpenVRDeviceController : MonoBehaviour
             // Use parameter names that directly match what the IPC server expects
             // Include all button states in every message to ensure consistency
             string json = $"{{\"command\":\"{controllerType}\"," +
+                        // A/X button
                         $"\"a_touch\":{a_touch.ToString().ToLower()}," +
                         $"\"a_click\":{a_click.ToString().ToLower()}," +
+                        
+                        // B/Y button
+                        $"\"b_touch\":{b_touch.ToString().ToLower()}," +
+                        $"\"b_click\":{b_click.ToString().ToLower()}," +
+                        
+                        // Trigger
+                        $"\"trigger_touch\":{trigger_touch.ToString().ToLower()}," +
                         $"\"trigger_click\":{trigger_click.ToString().ToLower()}," +
-                        $"\"grip_click\":{gripClick.ToString().ToLower()}," +
-                        $"\"system_click\":{systemClick.ToString().ToLower()}," +
-                        $"\"menu_click\":{menuClick.ToString().ToLower()}" +
+                        
+                        // Grip
+                        $"\"grip_touch\":{grip_touch.ToString().ToLower()}," +
+                        $"\"grip_click\":{grip_click.ToString().ToLower()}," +
+                        
+                        // System button
+                        $"\"system_touch\":{system_touch.ToString().ToLower()}," +
+                        $"\"system_click\":{system_click.ToString().ToLower()}," +
+                        
+                        // Joystick
+                        $"\"joystick_touch\":{joystick_touch.ToString().ToLower()}," +
+                        $"\"joystick_click\":{joystick_click.ToString().ToLower()}," +
+                        
+                        // Thumbrest
+                        $"\"thumbrest_touch\":{thumbrest_touch.ToString().ToLower()}" +
                         $"}}";
             
             // Send message
@@ -326,7 +356,6 @@ public class OpenVRDeviceController : MonoBehaviour
         catch (Exception e)
         {
             LogDebug($"Error sending controller button state: {e.Message}");
-            DisconnectFromServer();
         }
     }
 
@@ -394,7 +423,15 @@ public class OpenVRDeviceController : MonoBehaviour
             // Only send button states if they've changed
             if (leftChanged)
             {
-                SendControllerButtonState(true, leftTriggerClick, leftATouch, leftAClick, leftGripClick, leftSystemClick, leftMenuClick);
+                SendControllerButtonState(
+                isLeft: true,
+                a_touch: leftATouch, a_click: leftAClick,
+                b_touch: false, b_click: false,
+                trigger_touch: false, trigger_click: leftTriggerClick,
+                grip_touch: false, grip_click: leftGripClick,
+                system_touch: false, system_click: leftSystemClick,
+                joystick_touch: false, joystick_click: false,
+                thumbrest_touch: false);
                 
                 // Update previous states
                 prevLeftTriggerClick = leftTriggerClick;
@@ -432,7 +469,15 @@ public class OpenVRDeviceController : MonoBehaviour
             // Only send button states if they've changed
             if (rightChanged)
             {
-                SendControllerButtonState(false, rightTriggerClick, rightATouch, rightAClick, rightGripClick, rightSystemClick, rightMenuClick);
+                SendControllerButtonState(
+                isLeft: false,
+                a_touch: rightATouch, a_click: rightAClick,
+                b_touch: false, b_click: false,
+                trigger_touch: false, trigger_click: rightTriggerClick,
+                grip_touch: false, grip_click: rightGripClick,
+                system_touch: false, system_click: rightSystemClick,
+                joystick_touch: false, joystick_click: false,
+                thumbrest_touch: false);
                 
                 // Update previous states
                 prevRightTriggerClick = rightTriggerClick;
@@ -445,8 +490,36 @@ public class OpenVRDeviceController : MonoBehaviour
         }
         
         // Send analog values
-        // SendControllerAnalogValues(true, trigger_click ? 1.0f : triggerValue, trackpadX, trackpadY);
-        // SendControllerAnalogValues(false, trigger_click ? 1.0f : triggerValue, -trackpadX, -trackpadY);
+        // SendControllerAnalogValues()
+        // Check for ENTER key to simulate trigger value
+        if (Input.GetKey(KeyCode.Return))
+        {
+            // Set trigger value to 1 when ENTER is pressed
+            if (isLeftControllerTarget)
+            {
+                SendControllerAnalogValues(true, 1.0f, 0, 0);
+                LogDebug("LEFT trigger value set to 1.0");
+            }
+            else
+            {
+                SendControllerAnalogValues(false, 1.0f, 0, 0);
+                LogDebug("RIGHT trigger value set to 1.0");
+            }
+        }
+        else if (Input.GetKeyUp(KeyCode.Return))
+        {
+            // Reset trigger value to 0 when ENTER is released
+            if (isLeftControllerTarget)
+            {
+                SendControllerAnalogValues(true, 0.0f, 0, 0);
+                LogDebug("LEFT trigger value reset to 0.0");
+            }
+            else
+            {
+                SendControllerAnalogValues(false, 0.0f, 0, 0);
+                LogDebug("RIGHT trigger value reset to 0.0");
+            }
+        }
     }
 
     // Log debug message if debug logging is enabled
@@ -477,25 +550,26 @@ public class OpenVRDeviceController : MonoBehaviour
     public void SetTriggerClick(bool isLeft, bool isPressed)
     {
         if (!isConnected) return;
-        SendControllerButtonState(isLeft, isPressed, false, false, false, false, false);
+        SendControllerButtonState(isLeft, trigger_click: isPressed);
     }
     
     public void SetGripClick(bool isLeft, bool isPressed)
     {
         if (!isConnected) return;
-        SendControllerButtonState(isLeft, false, false, false, isPressed, false, false);
+        SendControllerButtonState(isLeft, grip_click: isPressed);
     }
     
     public void SetMenuClick(bool isLeft, bool isPressed)
     {
         if (!isConnected) return;
-        SendControllerButtonState(isLeft, false, false, false, false, false, isPressed);
+        // Menu click is not part of Oculus Touch, so we don't map it
+        // SendControllerButtonState(isLeft);
     }
     
     public void SetSystemClick(bool isLeft, bool isPressed)
     {
         if (!isConnected) return;
-        SendControllerButtonState(isLeft, false, false, false, false, isPressed, false);
+        SendControllerButtonState(isLeft, system_click: isPressed);
     }
     
     public void SetTrackpadTouch(bool isLeft, bool isTouched)

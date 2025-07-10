@@ -12,14 +12,43 @@
 // Controller input components
 enum VirtualControllerComponent
 {
+    // A button (right) / X button (left)
     MyComponent_a_touch = 0,
     MyComponent_a_click = 1,
-    MyComponent_trigger_click = 2,
-    MyComponent_trigger_value = 3,
-    MyComponent_grip_click = 4,
-    MyComponent_system_click = 5,
-    MyComponent_menu_click = 6,
-    MyComponent_haptic = 7,
+    
+    // B button (right) / Y button (left)
+    MyComponent_b_touch = 2,
+    MyComponent_b_click = 3,
+    
+    // Trigger
+    MyComponent_trigger_touch = 4,
+    MyComponent_trigger_click = 5,
+    MyComponent_trigger_value = 6,
+    
+    // Grip
+    MyComponent_grip_touch = 7,
+    MyComponent_grip_click = 8,
+    MyComponent_grip_value = 9,
+    
+    // System button (menu button)
+    MyComponent_system_click = 10,
+    MyComponent_system_touch = 11,
+    
+    // Joystick
+    MyComponent_joystick_x = 12,
+    MyComponent_joystick_y = 13,
+    MyComponent_joystick_click = 14,
+    MyComponent_joystick_touch = 15,
+    
+    // Thumbrest
+    MyComponent_thumbrest_touch = 16,
+    
+    // Haptic
+    MyComponent_haptic = 17,
+    
+    // Skeleton
+    MyComponent_skeleton = 18,
+    
     MyComponent_MAX
 };
 

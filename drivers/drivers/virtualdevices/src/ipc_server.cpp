@@ -289,10 +289,8 @@ double ExtractJsonDouble(const std::string& json, const std::string& key, double
 bool ExtractJsonBool(const std::string& json, const std::string& key, bool defaultValue = false)
 {
     std::string value = ExtractJsonValue(json, key);
-    if (value.empty())
-        return defaultValue;
-    
-    return value == "true" || value == "1";
+    if (value.empty()) return defaultValue;
+    return (value == "true") || (value == "1");
 }
 
 void IPCServer::HandleMessage(const std::string& message)
@@ -444,12 +442,36 @@ void IPCServer::HandleControllerPoseUpdate(const std::string& json_data, bool is
 
 // Track persistent button states for each controller
 static struct {
+    // A/X button
     bool a_touch = false;
     bool a_click = false;
+    
+    // B/Y button
+    bool b_touch = false;
+    bool b_click = false;
+    
+    // Trigger
+    bool trigger_touch = false;
     bool trigger_click = false;
+    float trigger_value = 0.0f;
+    
+    // Grip
+    bool grip_touch = false;
     bool grip_click = false;
+    float grip_value = 0.0f;
+    
+    // System button
+    bool system_touch = false;
     bool system_click = false;
-    bool menu_click = false;
+    
+    // Joystick
+    float joystick_x = 0.0f;
+    float joystick_y = 0.0f;
+    bool joystick_click = false;
+    bool joystick_touch = false;
+    
+    // Thumbrest
+    bool thumbrest_touch = false;
 } left_button_state, right_button_state;
 
 void IPCServer::HandleControllerButtonUpdate(const std::string& json_data, bool is_left)
@@ -465,30 +487,70 @@ void IPCServer::HandleControllerButtonUpdate(const std::string& json_data, bool 
     auto& button_state = is_left ? left_button_state : right_button_state;
     
     // Update states that are explicitly included in the message
-    button_state.a_touch = ExtractJsonBool(json_data, "a_touch");
-    button_state.a_click = ExtractJsonBool(json_data, "a_click");
-    button_state.trigger_click = ExtractJsonBool(json_data, "trigger_click");
-    button_state.grip_click = ExtractJsonBool(json_data, "grip_click");
-    button_state.system_click = ExtractJsonBool(json_data, "system_click");
-    button_state.menu_click = ExtractJsonBool(json_data, "menu_click");
+    // A/X button
+    button_state.a_touch = ExtractJsonBool(json_data, "a_touch", button_state.a_touch);
+    button_state.a_click = ExtractJsonBool(json_data, "a_click", button_state.a_click);
     
-    // Log the current button states
-    DriverLog("%s controller button states - a_touch: %s, a_click: %s, trigger_click: %s, grip: %s, system: %s, menu: %s",
-              is_left ? "Left" : "Right",
-              button_state.a_touch ? "true" : "false",
-              button_state.a_click ? "true" : "false",
-              button_state.trigger_click ? "true" : "false",
-              button_state.grip_click ? "true" : "false",
-              button_state.system_click ? "true" : "false",
-              button_state.menu_click ? "true" : "false");
+    // B/Y button (may not be in older messages)
+    button_state.b_touch = ExtractJsonBool(json_data, "b_touch", button_state.b_touch);
+    button_state.b_click = ExtractJsonBool(json_data, "b_click", button_state.b_click);
+    
+    // Trigger
+    button_state.trigger_touch = ExtractJsonBool(json_data, "trigger_touch", button_state.trigger_touch);
+    button_state.trigger_click = ExtractJsonBool(json_data, "trigger_click", button_state.trigger_click);
+    
+    // Grip
+    button_state.grip_touch = ExtractJsonBool(json_data, "grip_touch", button_state.grip_touch);
+    button_state.grip_click = ExtractJsonBool(json_data, "grip_click", button_state.grip_click);
+    
+    // System button
+    button_state.system_touch = ExtractJsonBool(json_data, "system_touch", button_state.system_touch);
+    button_state.system_click = ExtractJsonBool(json_data, "system_click", button_state.system_click);
+    
+    // Joystick
+    button_state.joystick_click = ExtractJsonBool(json_data, "joystick_click", button_state.joystick_click);
+    button_state.joystick_touch = ExtractJsonBool(json_data, "joystick_touch", button_state.joystick_touch);
+    
+    // Thumbrest
+    button_state.thumbrest_touch = ExtractJsonBool(json_data, "thumbrest_touch", button_state.thumbrest_touch);
+    
+    // Log the current button states (simplified to avoid too much logging)
+    DriverLog("%s controller button update received", is_left ? "Left" : "Right");
     
     // Update controller button states with persistent values
-    controller->UpdateButtonState(MyComponent_a_touch, button_state.a_touch);
-    controller->UpdateButtonState(MyComponent_a_click, button_state.a_click);
+    // A/X button
+    if (is_left) {
+        controller->UpdateButtonState(MyComponent_a_touch, button_state.a_touch); // X touch
+        controller->UpdateButtonState(MyComponent_a_click, button_state.a_click); // X click
+        controller->UpdateButtonState(MyComponent_b_touch, button_state.b_touch); // Y touch
+        controller->UpdateButtonState(MyComponent_b_click, button_state.b_click); // Y click
+    } else {
+        controller->UpdateButtonState(MyComponent_a_touch, button_state.a_touch); // A touch
+        controller->UpdateButtonState(MyComponent_a_click, button_state.a_click); // A click
+        controller->UpdateButtonState(MyComponent_b_touch, button_state.b_touch); // B touch
+        controller->UpdateButtonState(MyComponent_b_click, button_state.b_click); // B click
+    }
+    
+    // Trigger
+    controller->UpdateButtonState(MyComponent_trigger_touch, button_state.trigger_touch);
     controller->UpdateButtonState(MyComponent_trigger_click, button_state.trigger_click);
+    
+    // Grip
+    controller->UpdateButtonState(MyComponent_grip_touch, button_state.grip_touch);
     controller->UpdateButtonState(MyComponent_grip_click, button_state.grip_click);
-    controller->UpdateButtonState(MyComponent_system_click, button_state.system_click);
-    controller->UpdateButtonState(MyComponent_menu_click, button_state.menu_click);
+    
+    // System button (only on left controller)
+    if (is_left) {
+        controller->UpdateButtonState(MyComponent_system_touch, button_state.system_touch);
+        controller->UpdateButtonState(MyComponent_system_click, button_state.system_click);
+    }
+    
+    // Joystick
+    controller->UpdateButtonState(MyComponent_joystick_click, button_state.joystick_click);
+    controller->UpdateButtonState(MyComponent_joystick_touch, button_state.joystick_touch);
+    
+    // Thumbrest
+    controller->UpdateButtonState(MyComponent_thumbrest_touch, button_state.thumbrest_touch);
     
     // Log the device index to verify it's valid
     DriverLog("%s controller index: %u", 
@@ -505,15 +567,30 @@ void IPCServer::HandleControllerAnalogUpdate(const std::string& json_data, bool 
         return;
     }
     
-    // Extract analog values based on the new layout
-    double trigger_value = ExtractJsonDouble(json_data, "trigger_value");
+    // Get reference to the appropriate persistent state
+    auto& button_state = is_left ? left_button_state : right_button_state;
+    
+    // Extract analog values
+    double trigger_value = ExtractJsonDouble(json_data, "trigger_value", button_state.trigger_value);
+    double grip_value = ExtractJsonDouble(json_data, "grip_value", button_state.grip_value);
+    double joystick_x = ExtractJsonDouble(json_data, "joystick_x", button_state.joystick_x);
+    double joystick_y = ExtractJsonDouble(json_data, "joystick_y", button_state.joystick_y);
+    
+    // Update persistent state
+    button_state.trigger_value = static_cast<float>(trigger_value);
+    button_state.grip_value = static_cast<float>(grip_value);
+    button_state.joystick_x = static_cast<float>(joystick_x);
+    button_state.joystick_y = static_cast<float>(joystick_y);
     
     // Log the extracted analog values
-    DriverLog("%s controller analog values - trigger_value: %.3f",
-              is_left ? "Left" : "Right", trigger_value);
+    DriverLog("%s controller analog update received",
+              is_left ? "Left" : "Right");
     
     // Update controller analog values with new component layout
     controller->UpdateAnalogValue(MyComponent_trigger_value, static_cast<float>(trigger_value));
+    controller->UpdateAnalogValue(MyComponent_grip_value, static_cast<float>(grip_value));
+    controller->UpdateAnalogValue(MyComponent_joystick_x, static_cast<float>(joystick_x));
+    controller->UpdateAnalogValue(MyComponent_joystick_y, static_cast<float>(joystick_y));
     
     // Log the device index to verify it's valid
     DriverLog("%s controller index for analog update: %u", 

@@ -66,38 +66,81 @@ vr::EVRInitError VirtualControllerDriver::Activate(uint32_t unObjectId)
     // Get property container for this device
     vr::PropertyContainerHandle_t container = vr::VRProperties()->TrackedDeviceToPropertyContainer(controller_index_);
 
-    // Set up properties
-    vr::VRProperties()->SetStringProperty(container, vr::Prop_ModelNumber_String, model_number_.c_str());
-
+    // Set up Oculus Touch specific properties
+    std::string handDesignation = (controller_role_ == vr::TrackedControllerRole_LeftHand) ? "left" : "right";
+    std::string renderModelName = "oculus_touch_controller_" + handDesignation;
+    
+    // Set model number to Oculus Touch
+    vr::VRProperties()->SetStringProperty(container, vr::Prop_ModelNumber_String, "Oculus Touch Controller");
+    
+    // Set manufacturer to Oculus
+    vr::VRProperties()->SetStringProperty(container, vr::Prop_ManufacturerName_String, "Oculus");
+    
+    // Set render model name
+    vr::VRProperties()->SetStringProperty(container, vr::Prop_RenderModelName_String, renderModelName.c_str());
+    
     // Set controller role
     vr::VRProperties()->SetInt32Property(container, vr::Prop_ControllerRoleHint_Int32, controller_role_);
 
-    // Set controller profile
-    vr::VRProperties()->SetStringProperty(container, vr::Prop_InputProfilePath_String, "{virtualdevices}/input/virtualcontroller_profile.json");
+    // Set controller profile to point to touch_profile.json
+    vr::VRProperties()->SetStringProperty(container, vr::Prop_InputProfilePath_String, "{virtualdevices}/input/touch_profile.json");
 
-    // Create all the input components
-    // Let's set up our "A" button. We've defined it to have a touch and a click component.
-	vr::VRDriverInput()->CreateBooleanComponent( container, "/input/a/touch", &input_handles_[ MyComponent_a_touch ] );
-	vr::VRDriverInput()->CreateBooleanComponent( container, "/input/a/click", &input_handles_[ MyComponent_a_click ] );
-
-	// Let's set up our trigger. We've defined it to have a value and click component.
-
-	// CreateScalarComponent requires:
-	// EVRScalarType - whether the device can give an absolute position, or just one relative to where it was last. We
-	// can do it absolute.
-	// EVRScalarUnits - whether the devices has two "sides", like a joystick. This makes the range of valid inputs -1
-	// to 1. Otherwise, it's 0 to 1. We only have one "side", so ours is onesided.
-	vr::VRDriverInput()->CreateScalarComponent( container, "/input/trigger/value", &input_handles_[ MyComponent_trigger_value ], vr::VRScalarType_Absolute, vr::VRScalarUnits_NormalizedOneSided );
-	vr::VRDriverInput()->CreateBooleanComponent( container, "/input/trigger/click", &input_handles_[ MyComponent_trigger_click ] );
+    // Create all the input components for Oculus Touch
+    if (controller_role_ == vr::TrackedControllerRole_RightHand) {
+        // A button (right controller)
+        vr::VRDriverInput()->CreateBooleanComponent(container, "/input/a/touch", &input_handles_[MyComponent_a_touch]);
+        vr::VRDriverInput()->CreateBooleanComponent(container, "/input/a/click", &input_handles_[MyComponent_a_click]);
+        
+        // B button (right controller)
+        vr::VRDriverInput()->CreateBooleanComponent(container, "/input/b/touch", &input_handles_[MyComponent_b_touch]);
+        vr::VRDriverInput()->CreateBooleanComponent(container, "/input/b/click", &input_handles_[MyComponent_b_click]);
+    } else {
+        // X button (left controller)
+        vr::VRDriverInput()->CreateBooleanComponent(container, "/input/x/touch", &input_handles_[MyComponent_a_touch]);
+        vr::VRDriverInput()->CreateBooleanComponent(container, "/input/x/click", &input_handles_[MyComponent_a_click]);
+        
+        // Y button (left controller)
+        vr::VRDriverInput()->CreateBooleanComponent(container, "/input/y/touch", &input_handles_[MyComponent_b_touch]);
+        vr::VRDriverInput()->CreateBooleanComponent(container, "/input/y/click", &input_handles_[MyComponent_b_click]);
+        
+        // System button (only on left controller for Oculus Touch)
+        vr::VRDriverInput()->CreateBooleanComponent(container, "/input/system/click", &input_handles_[MyComponent_system_click]);
+        vr::VRDriverInput()->CreateBooleanComponent(container, "/input/system/touch", &input_handles_[MyComponent_system_touch]);
+    }
     
-    // Add grip, system, and menu buttons
-    vr::VRDriverInput()->CreateBooleanComponent( container, "/input/grip/click", &input_handles_[ MyComponent_grip_click ] );
-    vr::VRDriverInput()->CreateBooleanComponent( container, "/input/system/click", &input_handles_[ MyComponent_system_click ] );
-    vr::VRDriverInput()->CreateBooleanComponent( container, "/input/menu/click", &input_handles_[ MyComponent_menu_click ] );
+    // Joystick
+    vr::VRDriverInput()->CreateScalarComponent(container, "/input/joystick/x", &input_handles_[MyComponent_joystick_x], 
+                                              vr::VRScalarType_Absolute, vr::VRScalarUnits_NormalizedTwoSided);
+    vr::VRDriverInput()->CreateScalarComponent(container, "/input/joystick/y", &input_handles_[MyComponent_joystick_y], 
+                                              vr::VRScalarType_Absolute, vr::VRScalarUnits_NormalizedTwoSided);
+    vr::VRDriverInput()->CreateBooleanComponent(container, "/input/joystick/click", &input_handles_[MyComponent_joystick_click]);
+    vr::VRDriverInput()->CreateBooleanComponent(container, "/input/joystick/touch", &input_handles_[MyComponent_joystick_touch]);
+    
+    // Trigger
+    vr::VRDriverInput()->CreateScalarComponent(container, "/input/trigger/value", &input_handles_[MyComponent_trigger_value], 
+                                              vr::VRScalarType_Absolute, vr::VRScalarUnits_NormalizedOneSided);
+    vr::VRDriverInput()->CreateBooleanComponent(container, "/input/trigger/click", &input_handles_[MyComponent_trigger_click]);
+    vr::VRDriverInput()->CreateBooleanComponent(container, "/input/trigger/touch", &input_handles_[MyComponent_trigger_touch]);
+    
+    // Grip
+    vr::VRDriverInput()->CreateScalarComponent(container, "/input/grip/value", &input_handles_[MyComponent_grip_value], 
+                                              vr::VRScalarType_Absolute, vr::VRScalarUnits_NormalizedOneSided);
+    vr::VRDriverInput()->CreateBooleanComponent(container, "/input/grip/click", &input_handles_[MyComponent_grip_click]);
+    vr::VRDriverInput()->CreateBooleanComponent(container, "/input/grip/touch", &input_handles_[MyComponent_grip_touch]);
+    
+    // Thumbrest
+    vr::VRDriverInput()->CreateBooleanComponent(container, "/input/thumbrest/touch", &input_handles_[MyComponent_thumbrest_touch]);
 
-	// Let's create our haptic component.
-	// These are global across the device, and you can only have one per device.
-	vr::VRDriverInput()->CreateHapticComponent( container, "/output/haptic", &input_handles_[ MyComponent_haptic ] );
+    // Haptic output
+    vr::VRDriverInput()->CreateHapticComponent(container, "/output/haptic", &input_handles_[MyComponent_haptic]);
+    
+    // Skeleton input
+    std::string skeletonPath = (controller_role_ == vr::TrackedControllerRole_LeftHand) ? 
+                              "/input/skeleton/left" : "/input/skeleton/right";
+    vr::VRDriverInput()->CreateSkeletonComponent(container, skeletonPath.c_str(), 
+                                               (controller_role_ == vr::TrackedControllerRole_LeftHand) ? 
+                                               "/skeleton/hand/left" : "/skeleton/hand/right",
+                                               "/pose/raw", vr::VRSkeletalTracking_Partial, nullptr, 0, &input_handles_[MyComponent_skeleton]);
     
     // Initialize pose with default values
     current_pose_ = {};
@@ -183,16 +226,10 @@ void VirtualControllerDriver::RunFrame()
                   s_inputUpdateCount, elapsed, 
                   static_cast<float>(s_inputUpdateCount) / elapsed);
         
-        // Log current button and analog states
-        DriverLog("%s controller button states - a_touch: %s, a_click: %s, trigger_click: %s",
-                  isLeft ? "Left" : "Right",
-                  button_states_[MyComponent_a_touch] ? "true" : "false",
-                  button_states_[MyComponent_a_click] ? "true" : "false",
-                  button_states_[MyComponent_trigger_click] ? "true" : "false");
+        // Log current button and analog states (simplified to reduce log spam)
+        DriverLog("%s controller button states updated", isLeft ? "Left" : "Right");
         
-        DriverLog("%s controller analog values - trigger_value: %.3f",
-                  isLeft ? "Left" : "Right",
-                  analog_values_[MyComponent_trigger_value]);
+        DriverLog("%s controller analog values updated", isLeft ? "Left" : "Right");
         
         s_inputUpdateCount = 0;
         s_lastInputUpdateLog = now;
@@ -212,41 +249,103 @@ void VirtualControllerDriver::RunFrame()
                  device_index,
                  active ? "true" : "false");
         
-        // Verify input handles are valid
-        DriverLog("%s controller input handles - a_touch: %p, a_click: %p, trigger_click: %p",
-                  isLeft ? "Left" : "Right",
-                  input_handles_[MyComponent_a_touch],
-                  input_handles_[MyComponent_a_click],
-                  input_handles_[MyComponent_trigger_click]);
+        // Verify a few key input handles are valid (just for logging)
+        DriverLog("%s controller input handles verification", isLeft ? "Left" : "Right");
     }
     
-    // Make sure input handles are valid before updating
-    if (input_handles_[MyComponent_a_touch] != vr::k_ulInvalidInputComponentHandle) {
-        vr::VRDriverInput()->UpdateBooleanComponent(input_handles_[MyComponent_a_touch], button_states_[MyComponent_a_touch], 0);
+    // Update all boolean components for the appropriate controller type
+    if (isLeft) {
+        // Left controller (X/Y buttons)
+        // X button
+        if (input_handles_[MyComponent_a_touch] != vr::k_ulInvalidInputComponentHandle) {
+            vr::VRDriverInput()->UpdateBooleanComponent(input_handles_[MyComponent_a_touch], button_states_[MyComponent_a_touch], 0);
+        }
+        if (input_handles_[MyComponent_a_click] != vr::k_ulInvalidInputComponentHandle) {
+            vr::VRDriverInput()->UpdateBooleanComponent(input_handles_[MyComponent_a_click], button_states_[MyComponent_a_click], 0);
+        }
+        
+        // Y button
+        if (input_handles_[MyComponent_b_touch] != vr::k_ulInvalidInputComponentHandle) {
+            vr::VRDriverInput()->UpdateBooleanComponent(input_handles_[MyComponent_b_touch], button_states_[MyComponent_b_touch], 0);
+        }
+        if (input_handles_[MyComponent_b_click] != vr::k_ulInvalidInputComponentHandle) {
+            vr::VRDriverInput()->UpdateBooleanComponent(input_handles_[MyComponent_b_click], button_states_[MyComponent_b_click], 0);
+        }
+        
+        // System button (only on left controller)
+        if (input_handles_[MyComponent_system_touch] != vr::k_ulInvalidInputComponentHandle) {
+            vr::VRDriverInput()->UpdateBooleanComponent(input_handles_[MyComponent_system_touch], button_states_[MyComponent_system_touch], 0);
+        }
+        if (input_handles_[MyComponent_system_click] != vr::k_ulInvalidInputComponentHandle) {
+            vr::VRDriverInput()->UpdateBooleanComponent(input_handles_[MyComponent_system_click], button_states_[MyComponent_system_click], 0);
+        }
+    } else {
+        // Right controller (A/B buttons)
+        // A button
+        if (input_handles_[MyComponent_a_touch] != vr::k_ulInvalidInputComponentHandle) {
+            vr::VRDriverInput()->UpdateBooleanComponent(input_handles_[MyComponent_a_touch], button_states_[MyComponent_a_touch], 0);
+        }
+        if (input_handles_[MyComponent_a_click] != vr::k_ulInvalidInputComponentHandle) {
+            vr::VRDriverInput()->UpdateBooleanComponent(input_handles_[MyComponent_a_click], button_states_[MyComponent_a_click], 0);
+        }
+        
+        // B button
+        if (input_handles_[MyComponent_b_touch] != vr::k_ulInvalidInputComponentHandle) {
+            vr::VRDriverInput()->UpdateBooleanComponent(input_handles_[MyComponent_b_touch], button_states_[MyComponent_b_touch], 0);
+        }
+        if (input_handles_[MyComponent_b_click] != vr::k_ulInvalidInputComponentHandle) {
+            vr::VRDriverInput()->UpdateBooleanComponent(input_handles_[MyComponent_b_click], button_states_[MyComponent_b_click], 0);
+        }
     }
     
-    if (input_handles_[MyComponent_a_click] != vr::k_ulInvalidInputComponentHandle) {
-        vr::VRDriverInput()->UpdateBooleanComponent(input_handles_[MyComponent_a_click], button_states_[MyComponent_a_click], 0);
+    // Common components for both controllers
+    // Trigger
+    if (input_handles_[MyComponent_trigger_touch] != vr::k_ulInvalidInputComponentHandle) {
+        vr::VRDriverInput()->UpdateBooleanComponent(input_handles_[MyComponent_trigger_touch], button_states_[MyComponent_trigger_touch], 0);
     }
-    
     if (input_handles_[MyComponent_trigger_click] != vr::k_ulInvalidInputComponentHandle) {
         vr::VRDriverInput()->UpdateBooleanComponent(input_handles_[MyComponent_trigger_click], button_states_[MyComponent_trigger_click], 0);
     }
     
+    // Grip
+    if (input_handles_[MyComponent_grip_touch] != vr::k_ulInvalidInputComponentHandle) {
+        vr::VRDriverInput()->UpdateBooleanComponent(input_handles_[MyComponent_grip_touch], button_states_[MyComponent_grip_touch], 0);
+    }
     if (input_handles_[MyComponent_grip_click] != vr::k_ulInvalidInputComponentHandle) {
         vr::VRDriverInput()->UpdateBooleanComponent(input_handles_[MyComponent_grip_click], button_states_[MyComponent_grip_click], 0);
     }
     
-    if (input_handles_[MyComponent_system_click] != vr::k_ulInvalidInputComponentHandle) {
-        vr::VRDriverInput()->UpdateBooleanComponent(input_handles_[MyComponent_system_click], button_states_[MyComponent_system_click], 0);
+    // Joystick
+    if (input_handles_[MyComponent_joystick_touch] != vr::k_ulInvalidInputComponentHandle) {
+        vr::VRDriverInput()->UpdateBooleanComponent(input_handles_[MyComponent_joystick_touch], button_states_[MyComponent_joystick_touch], 0);
+    }
+    if (input_handles_[MyComponent_joystick_click] != vr::k_ulInvalidInputComponentHandle) {
+        vr::VRDriverInput()->UpdateBooleanComponent(input_handles_[MyComponent_joystick_click], button_states_[MyComponent_joystick_click], 0);
     }
     
-    if (input_handles_[MyComponent_menu_click] != vr::k_ulInvalidInputComponentHandle) {
-        vr::VRDriverInput()->UpdateBooleanComponent(input_handles_[MyComponent_menu_click], button_states_[MyComponent_menu_click], 0);
+    // Thumbrest
+    if (input_handles_[MyComponent_thumbrest_touch] != vr::k_ulInvalidInputComponentHandle) {
+        vr::VRDriverInput()->UpdateBooleanComponent(input_handles_[MyComponent_thumbrest_touch], button_states_[MyComponent_thumbrest_touch], 0);
     }
     
     // Update analog values
-    vr::VRDriverInput()->UpdateScalarComponent(input_handles_[MyComponent_trigger_value], analog_values_[MyComponent_trigger_value], 0);
+    // Trigger
+    if (input_handles_[MyComponent_trigger_value] != vr::k_ulInvalidInputComponentHandle) {
+        vr::VRDriverInput()->UpdateScalarComponent(input_handles_[MyComponent_trigger_value], analog_values_[MyComponent_trigger_value], 0);
+    }
+    
+    // Grip
+    if (input_handles_[MyComponent_grip_value] != vr::k_ulInvalidInputComponentHandle) {
+        vr::VRDriverInput()->UpdateScalarComponent(input_handles_[MyComponent_grip_value], analog_values_[MyComponent_grip_value], 0);
+    }
+    
+    // Joystick
+    if (input_handles_[MyComponent_joystick_x] != vr::k_ulInvalidInputComponentHandle) {
+        vr::VRDriverInput()->UpdateScalarComponent(input_handles_[MyComponent_joystick_x], analog_values_[MyComponent_joystick_x], 0);
+    }
+    if (input_handles_[MyComponent_joystick_y] != vr::k_ulInvalidInputComponentHandle) {
+        vr::VRDriverInput()->UpdateScalarComponent(input_handles_[MyComponent_joystick_y], analog_values_[MyComponent_joystick_y], 0);
+    }
 }
 
 void VirtualControllerDriver::ProcessEvent(const vr::VREvent_t &vrevent)
