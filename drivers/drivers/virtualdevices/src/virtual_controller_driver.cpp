@@ -89,8 +89,13 @@ vr::EVRInitError VirtualControllerDriver::Activate(uint32_t unObjectId)
 	// to 1. Otherwise, it's 0 to 1. We only have one "side", so ours is onesided.
 	vr::VRDriverInput()->CreateScalarComponent( container, "/input/trigger/value", &input_handles_[ MyComponent_trigger_value ], vr::VRScalarType_Absolute, vr::VRScalarUnits_NormalizedOneSided );
 	vr::VRDriverInput()->CreateBooleanComponent( container, "/input/trigger/click", &input_handles_[ MyComponent_trigger_click ] );
+    
+    // Add grip, system, and menu buttons
+    vr::VRDriverInput()->CreateBooleanComponent( container, "/input/grip/click", &input_handles_[ MyComponent_grip_click ] );
+    vr::VRDriverInput()->CreateBooleanComponent( container, "/input/system/click", &input_handles_[ MyComponent_system_click ] );
+    vr::VRDriverInput()->CreateBooleanComponent( container, "/input/menu/click", &input_handles_[ MyComponent_menu_click ] );
 
-	    // Let's create our haptic component.
+	// Let's create our haptic component.
 	// These are global across the device, and you can only have one per device.
 	vr::VRDriverInput()->CreateHapticComponent( container, "/output/haptic", &input_handles_[ MyComponent_haptic ] );
     
@@ -194,9 +199,51 @@ void VirtualControllerDriver::RunFrame()
     }
     
     // Update button states
-    vr::VRDriverInput()->UpdateBooleanComponent(input_handles_[MyComponent_a_touch], button_states_[MyComponent_a_touch], 0);
-    vr::VRDriverInput()->UpdateBooleanComponent(input_handles_[MyComponent_a_click], button_states_[MyComponent_a_click], 0);
-    vr::VRDriverInput()->UpdateBooleanComponent(input_handles_[MyComponent_trigger_click], button_states_[MyComponent_trigger_click], 0);
+    bool isLeft = (serial_number_.find("CTRL_L") != std::string::npos);
+    
+    // Log the device index and validity
+    if (s_inputUpdateCount % 100 == 0) { // Log every 100 updates
+        // Get the actual value from the atomic variable
+        uint32_t device_index = controller_index_.load();
+        bool active = is_active_.load();
+        
+        DriverLog("%s controller device index: %u, is active: %s", 
+                 isLeft ? "Left" : "Right",
+                 device_index,
+                 active ? "true" : "false");
+        
+        // Verify input handles are valid
+        DriverLog("%s controller input handles - a_touch: %p, a_click: %p, trigger_click: %p",
+                  isLeft ? "Left" : "Right",
+                  input_handles_[MyComponent_a_touch],
+                  input_handles_[MyComponent_a_click],
+                  input_handles_[MyComponent_trigger_click]);
+    }
+    
+    // Make sure input handles are valid before updating
+    if (input_handles_[MyComponent_a_touch] != vr::k_ulInvalidInputComponentHandle) {
+        vr::VRDriverInput()->UpdateBooleanComponent(input_handles_[MyComponent_a_touch], button_states_[MyComponent_a_touch], 0);
+    }
+    
+    if (input_handles_[MyComponent_a_click] != vr::k_ulInvalidInputComponentHandle) {
+        vr::VRDriverInput()->UpdateBooleanComponent(input_handles_[MyComponent_a_click], button_states_[MyComponent_a_click], 0);
+    }
+    
+    if (input_handles_[MyComponent_trigger_click] != vr::k_ulInvalidInputComponentHandle) {
+        vr::VRDriverInput()->UpdateBooleanComponent(input_handles_[MyComponent_trigger_click], button_states_[MyComponent_trigger_click], 0);
+    }
+    
+    if (input_handles_[MyComponent_grip_click] != vr::k_ulInvalidInputComponentHandle) {
+        vr::VRDriverInput()->UpdateBooleanComponent(input_handles_[MyComponent_grip_click], button_states_[MyComponent_grip_click], 0);
+    }
+    
+    if (input_handles_[MyComponent_system_click] != vr::k_ulInvalidInputComponentHandle) {
+        vr::VRDriverInput()->UpdateBooleanComponent(input_handles_[MyComponent_system_click], button_states_[MyComponent_system_click], 0);
+    }
+    
+    if (input_handles_[MyComponent_menu_click] != vr::k_ulInvalidInputComponentHandle) {
+        vr::VRDriverInput()->UpdateBooleanComponent(input_handles_[MyComponent_menu_click], button_states_[MyComponent_menu_click], 0);
+    }
     
     // Update analog values
     vr::VRDriverInput()->UpdateScalarComponent(input_handles_[MyComponent_trigger_value], analog_values_[MyComponent_trigger_value], 0);
@@ -323,6 +370,17 @@ void VirtualControllerDriver::UpdateButtonState(VirtualControllerComponent compo
     }
     
     std::lock_guard<std::mutex> lock(input_mutex_);
+    
+    // Only log if the state actually changed
+    if (button_states_[component] != state) {
+        bool isLeft = (serial_number_.find("CTRL_L") != std::string::npos);
+        DriverLog("%s controller button %d changed from %s to %s", 
+                 isLeft ? "Left" : "Right",
+                 component,
+                 button_states_[component] ? "true" : "false",
+                 state ? "true" : "false");
+    }
+    
     button_states_[component] = state;
 }
 

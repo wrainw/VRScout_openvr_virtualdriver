@@ -12,15 +12,15 @@
 // Controller input components
 enum VirtualControllerComponent
 {
-    MyComponent_a_touch,
-	MyComponent_a_click,
-
-	MyComponent_trigger_value,
-	MyComponent_trigger_click,
-
-	MyComponent_haptic,
-
-	MyComponent_MAX
+    MyComponent_a_touch = 0,
+    MyComponent_a_click = 1,
+    MyComponent_trigger_click = 2,
+    MyComponent_trigger_value = 3,
+    MyComponent_grip_click = 4,
+    MyComponent_system_click = 5,
+    MyComponent_menu_click = 6,
+    MyComponent_haptic = 7,
+    MyComponent_MAX
 };
 
 //-----------------------------------------------------------------------------

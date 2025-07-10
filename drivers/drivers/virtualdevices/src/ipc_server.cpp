@@ -442,6 +442,16 @@ void IPCServer::HandleControllerPoseUpdate(const std::string& json_data, bool is
               controller->GetDeviceIndex());
 }
 
+// Track persistent button states for each controller
+static struct {
+    bool a_touch = false;
+    bool a_click = false;
+    bool trigger_click = false;
+    bool grip_click = false;
+    bool system_click = false;
+    bool menu_click = false;
+} left_button_state, right_button_state;
+
 void IPCServer::HandleControllerButtonUpdate(const std::string& json_data, bool is_left)
 {
     VirtualControllerDriver* controller = is_left ? left_controller_ : right_controller_;
@@ -451,22 +461,34 @@ void IPCServer::HandleControllerButtonUpdate(const std::string& json_data, bool 
         return;
     }
     
-    // Extract button states based on the new layout
-    bool a_touch = ExtractJsonBool(json_data, "a_touch");
-    bool a_click = ExtractJsonBool(json_data, "a_click");
-    bool trigger_click = ExtractJsonBool(json_data, "trigger_click");
+    // Get reference to the appropriate persistent state
+    auto& button_state = is_left ? left_button_state : right_button_state;
     
-    // Log the extracted button states
-    DriverLog("%s controller button states - a_touch: %s, a_click: %s, trigger_click: %s",
+    // Update states that are explicitly included in the message
+    button_state.a_touch = ExtractJsonBool(json_data, "a_touch");
+    button_state.a_click = ExtractJsonBool(json_data, "a_click");
+    button_state.trigger_click = ExtractJsonBool(json_data, "trigger_click");
+    button_state.grip_click = ExtractJsonBool(json_data, "grip_click");
+    button_state.system_click = ExtractJsonBool(json_data, "system_click");
+    button_state.menu_click = ExtractJsonBool(json_data, "menu_click");
+    
+    // Log the current button states
+    DriverLog("%s controller button states - a_touch: %s, a_click: %s, trigger_click: %s, grip: %s, system: %s, menu: %s",
               is_left ? "Left" : "Right",
-              a_touch ? "true" : "false",
-              a_click ? "true" : "false",
-              trigger_click ? "true" : "false");
+              button_state.a_touch ? "true" : "false",
+              button_state.a_click ? "true" : "false",
+              button_state.trigger_click ? "true" : "false",
+              button_state.grip_click ? "true" : "false",
+              button_state.system_click ? "true" : "false",
+              button_state.menu_click ? "true" : "false");
     
-    // Update controller button states with new component layout
-    controller->UpdateButtonState(MyComponent_a_touch, a_touch);
-    controller->UpdateButtonState(MyComponent_a_click, a_click);
-    controller->UpdateButtonState(MyComponent_trigger_click, trigger_click);
+    // Update controller button states with persistent values
+    controller->UpdateButtonState(MyComponent_a_touch, button_state.a_touch);
+    controller->UpdateButtonState(MyComponent_a_click, button_state.a_click);
+    controller->UpdateButtonState(MyComponent_trigger_click, button_state.trigger_click);
+    controller->UpdateButtonState(MyComponent_grip_click, button_state.grip_click);
+    controller->UpdateButtonState(MyComponent_system_click, button_state.system_click);
+    controller->UpdateButtonState(MyComponent_menu_click, button_state.menu_click);
     
     // Log the device index to verify it's valid
     DriverLog("%s controller index: %u", 

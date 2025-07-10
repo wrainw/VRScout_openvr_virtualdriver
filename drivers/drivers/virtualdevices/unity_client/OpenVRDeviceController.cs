@@ -43,6 +43,43 @@ public class OpenVRDeviceController : MonoBehaviour
     private bool isConnected = false;
     private bool shouldConnect = true;
     private float lastUpdateTime = 0f;
+    
+    // Variables to track current button states
+    private bool leftTriggerClick = false;
+    private bool leftATouch = false;
+    private bool leftAClick = false;
+    private bool leftGripClick = false;
+    private bool leftSystemClick = false;
+    private bool leftMenuClick = false;
+    
+    private bool rightTriggerClick = false;
+    private bool rightATouch = false;
+    private bool rightAClick = false;
+    private bool rightGripClick = false;
+    private bool rightSystemClick = false;
+    private bool rightMenuClick = false;
+    
+    // Variables to track previous button states for change detection
+    private bool prevLeftTriggerClick = false;
+    private bool prevLeftATouch = false;
+    private bool prevLeftAClick = false;
+    private bool prevLeftGripClick = false;
+    private bool prevLeftSystemClick = false;
+    private bool prevLeftMenuClick = false;
+    
+    private bool prevRightTriggerClick = false;
+    private bool prevRightATouch = false;
+    private bool prevRightAClick = false;
+    private bool prevRightGripClick = false;
+    private bool prevRightSystemClick = false;
+    private bool prevRightMenuClick = false;
+    
+    // Controller targeting
+    private bool isLeftControllerTarget = true; // Default to left controller
+    
+    [Header("Input Keys")]
+    public KeyCode triggerClickKey = KeyCode.Space;
+    public KeyCode switchControllerKey = KeyCode.Tab; // Key to switch between left and right controller
 
     // Start is called before the first frame update
     void Start()
@@ -260,8 +297,8 @@ public class OpenVRDeviceController : MonoBehaviour
     }
 
     // Send controller button state to the server
-    private void SendControllerButtonState(bool isLeft, bool triggerClick, bool trackpadTouch, 
-                                          bool trackpadClick, bool gripClick, bool systemClick, bool menuClick)
+    private void SendControllerButtonState(bool isLeft, bool trigger_click, bool a_touch, 
+                                        bool a_click, bool gripClick, bool systemClick, bool menuClick)
     {
         if (!isConnected) return;
 
@@ -270,17 +307,20 @@ public class OpenVRDeviceController : MonoBehaviour
             // Create JSON message
             string controllerType = isLeft ? "left_controller_input" : "right_controller_input";
             
-            // Map our buttons to what the IPC server expects
-            // The IPC server only processes "a_touch", "a_click", and "trigger_click"
-            // We'll map trackpadTouch to a_touch and trackpadClick to a_click
+            // Use parameter names that directly match what the IPC server expects
+            // Include all button states in every message to ensure consistency
             string json = $"{{\"command\":\"{controllerType}\"," +
-                          $"\"a_touch\":{trackpadTouch.ToString().ToLower()}," +
-                          $"\"a_click\":{trackpadClick.ToString().ToLower()}," +
-                          $"\"trigger_click\":{triggerClick.ToString().ToLower()}" +
-                          $"}}";
+                        $"\"a_touch\":{a_touch.ToString().ToLower()}," +
+                        $"\"a_click\":{a_click.ToString().ToLower()}," +
+                        $"\"trigger_click\":{trigger_click.ToString().ToLower()}," +
+                        $"\"grip_click\":{gripClick.ToString().ToLower()}," +
+                        $"\"system_click\":{systemClick.ToString().ToLower()}," +
+                        $"\"menu_click\":{menuClick.ToString().ToLower()}" +
+                        $"}}";
             
             // Send message
             pipeWriter.WriteLine(json);
+            pipeWriter.Flush(); // Ensure the message is sent immediately
             LogDebug($"Sent button state: {json}");
         }
         catch (Exception e)
@@ -315,32 +355,98 @@ public class OpenVRDeviceController : MonoBehaviour
             DisconnectFromServer();
         }
     }
-
+    
     // Send test button inputs (for debugging)
     private void SendTestButtonInputs()
     {
-        // Oscillate trigger value based on time
-        float triggerValue = (Mathf.Sin(Time.time * 2) + 1) / 2;
+        // Check for controller switch key
+        if (Input.GetKeyDown(switchControllerKey))
+        {
+            isLeftControllerTarget = !isLeftControllerTarget;
+            LogDebug($"Switched to {(isLeftControllerTarget ? "LEFT" : "RIGHT")} controller");
+        }
         
-        // Move trackpad position in a circle
-        float trackpadX = Mathf.Sin(Time.time);
-        float trackpadY = Mathf.Cos(Time.time);
-        
-        // Toggle button states based on time
-        bool triggerClick = (Time.frameCount % 90) < 30;
-        bool trackpadTouch = (Time.frameCount % 120) < 60;
-        bool trackpadClick = (Time.frameCount % 180) < 30;
-        bool gripClick = (Time.frameCount % 240) < 60;
-        bool systemClick = (Time.frameCount % 300) < 30;
-        bool menuClick = (Time.frameCount % 360) < 60;
-        
-        // Send button states
-        SendControllerButtonState(true, triggerClick, trackpadTouch, trackpadClick, gripClick, systemClick, menuClick);
-        SendControllerButtonState(false, triggerClick, trackpadTouch, trackpadClick, gripClick, systemClick, menuClick);
+        // Toggle button states on key down events (not continuous press)
+        if (isLeftControllerTarget)
+        {
+            // Toggle trigger click
+            if (Input.GetKeyDown(triggerClickKey))
+            {
+                leftTriggerClick = !leftTriggerClick;
+                LogDebug($"LEFT trigger click toggled to: {leftTriggerClick}");
+            }
+            
+            // Toggle other button states
+            if (Input.GetKeyDown(KeyCode.T)) { leftATouch = !leftATouch; LogDebug($"LEFT A touch toggled to: {leftATouch}"); }
+            if (Input.GetKeyDown(KeyCode.C)) { leftAClick = !leftAClick; LogDebug($"LEFT A click toggled to: {leftAClick}"); }
+            if (Input.GetKeyDown(KeyCode.G)) { leftGripClick = !leftGripClick; LogDebug($"LEFT grip click toggled to: {leftGripClick}"); }
+            if (Input.GetKeyDown(KeyCode.S)) { leftSystemClick = !leftSystemClick; LogDebug($"LEFT system click toggled to: {leftSystemClick}"); }
+            if (Input.GetKeyDown(KeyCode.M)) { leftMenuClick = !leftMenuClick; LogDebug($"LEFT menu click toggled to: {leftMenuClick}"); }
+            
+            // Check if left controller button states have changed from what was previously sent
+            bool leftChanged = (leftTriggerClick != prevLeftTriggerClick) ||
+                              (leftATouch != prevLeftATouch) ||
+                              (leftAClick != prevLeftAClick) ||
+                              (leftGripClick != prevLeftGripClick) ||
+                              (leftSystemClick != prevLeftSystemClick) ||
+                              (leftMenuClick != prevLeftMenuClick);
+            
+            // Only send button states if they've changed
+            if (leftChanged)
+            {
+                SendControllerButtonState(true, leftTriggerClick, leftATouch, leftAClick, leftGripClick, leftSystemClick, leftMenuClick);
+                
+                // Update previous states
+                prevLeftTriggerClick = leftTriggerClick;
+                prevLeftATouch = leftATouch;
+                prevLeftAClick = leftAClick;
+                prevLeftGripClick = leftGripClick;
+                prevLeftSystemClick = leftSystemClick;
+                prevLeftMenuClick = leftMenuClick;
+            }
+        }
+        else // Right controller is targeted
+        {
+            // Toggle trigger click
+            if (Input.GetKeyDown(triggerClickKey))
+            {
+                rightTriggerClick = !rightTriggerClick;
+                LogDebug($"RIGHT trigger click toggled to: {rightTriggerClick}");
+            }
+            
+            // Toggle other button states
+            if (Input.GetKeyDown(KeyCode.T)) { rightATouch = !rightATouch; LogDebug($"RIGHT A touch toggled to: {rightATouch}"); }
+            if (Input.GetKeyDown(KeyCode.C)) { rightAClick = !rightAClick; LogDebug($"RIGHT A click toggled to: {rightAClick}"); }
+            if (Input.GetKeyDown(KeyCode.G)) { rightGripClick = !rightGripClick; LogDebug($"RIGHT grip click toggled to: {rightGripClick}"); }
+            if (Input.GetKeyDown(KeyCode.S)) { rightSystemClick = !rightSystemClick; LogDebug($"RIGHT system click toggled to: {rightSystemClick}"); }
+            if (Input.GetKeyDown(KeyCode.M)) { rightMenuClick = !rightMenuClick; LogDebug($"RIGHT menu click toggled to: {rightMenuClick}"); }
+            
+            // Check if right controller button states have changed
+            bool rightChanged = (rightTriggerClick != prevRightTriggerClick) ||
+                               (rightATouch != prevRightATouch) ||
+                               (rightAClick != prevRightAClick) ||
+                               (rightGripClick != prevRightGripClick) ||
+                               (rightSystemClick != prevRightSystemClick) ||
+                               (rightMenuClick != prevRightMenuClick);
+            
+            // Only send button states if they've changed
+            if (rightChanged)
+            {
+                SendControllerButtonState(false, rightTriggerClick, rightATouch, rightAClick, rightGripClick, rightSystemClick, rightMenuClick);
+                
+                // Update previous states
+                prevRightTriggerClick = rightTriggerClick;
+                prevRightATouch = rightATouch;
+                prevRightAClick = rightAClick;
+                prevRightGripClick = rightGripClick;
+                prevRightSystemClick = rightSystemClick;
+                prevRightMenuClick = rightMenuClick;
+            }
+        }
         
         // Send analog values
-        SendControllerAnalogValues(true, triggerValue, trackpadX, trackpadY);
-        SendControllerAnalogValues(false, triggerValue, -trackpadX, -trackpadY);
+        // SendControllerAnalogValues(true, trigger_click ? 1.0f : triggerValue, trackpadX, trackpadY);
+        // SendControllerAnalogValues(false, trigger_click ? 1.0f : triggerValue, -trackpadX, -trackpadY);
     }
 
     // Log debug message if debug logging is enabled
