@@ -90,9 +90,20 @@ vr::EVRInitError VirtualControllerDriver::Activate(uint32_t unObjectId)
 	vr::VRDriverInput()->CreateScalarComponent( container, "/input/trigger/value", &input_handles_[ MyComponent_trigger_value ], vr::VRScalarType_Absolute, vr::VRScalarUnits_NormalizedOneSided );
 	vr::VRDriverInput()->CreateBooleanComponent( container, "/input/trigger/click", &input_handles_[ MyComponent_trigger_click ] );
 
-	// Let's create our haptic component.
+	    // Let's create our haptic component.
 	// These are global across the device, and you can only have one per device.
 	vr::VRDriverInput()->CreateHapticComponent( container, "/output/haptic", &input_handles_[ MyComponent_haptic ] );
+    
+    // Initialize pose with default values
+    current_pose_ = {};
+    current_pose_.poseIsValid = true;
+    current_pose_.deviceIsConnected = true;
+    current_pose_.result = vr::TrackingResult_Running_OK;
+    current_pose_.qWorldFromDriverRotation = { 1.0, 0.0, 0.0, 0.0 };
+    current_pose_.qDriverFromHeadRotation = { 1.0, 0.0, 0.0, 0.0 };
+    
+    // Start the pose update thread
+    pose_update_thread_ = std::thread(&VirtualControllerDriver::PoseUpdateThread, this);
 
     return vr::VRInitError_None;
 }
@@ -124,7 +135,15 @@ vr::DriverPose_t VirtualControllerDriver::GetPose()
 
 void VirtualControllerDriver::Deactivate()
 {
+    // Set is_active_ to false to signal the pose update thread to exit
     is_active_ = false;
+    
+    // Wait for the pose update thread to finish if it's running
+    if (pose_update_thread_.joinable())
+    {
+        pose_update_thread_.join();
+    }
+    
     controller_index_ = vr::k_unTrackedDeviceIndexInvalid;
 }
 
@@ -185,21 +204,38 @@ void VirtualControllerDriver::RunFrame()
 
 void VirtualControllerDriver::ProcessEvent(const vr::VREvent_t &vrevent)
 {
-    // Handle haptic events
-    if (vrevent.eventType == vr::VREvent_Input_HapticVibration)
-    {
-        if (vrevent.data.hapticVibration.componentHandle == input_handles_[MyComponent_haptic])
-        {
-            float duration = vrevent.data.hapticVibration.fDurationSeconds;
-            float frequency = vrevent.data.hapticVibration.fFrequency;
-            float amplitude = vrevent.data.hapticVibration.fAmplitude;
+    // Process any events relevant to the controller
+    switch (vrevent.eventType) {
+        case vr::VREvent_Input_HapticVibration:
+            {
+                // Handle haptic feedback
+                if (vrevent.data.hapticVibration.componentHandle == input_handles_[MyComponent_haptic]) {
+                    float amplitude = vrevent.data.hapticVibration.fAmplitude;
+                    float frequency = vrevent.data.hapticVibration.fFrequency;
+                    float duration = vrevent.data.hapticVibration.fDurationSeconds;
+                    
+                    bool isLeft = (serial_number_.find("CTRL_L") != std::string::npos);
+                    DriverLog("%s controller haptic feedback: Amplitude %.2f, Frequency %.2f, Duration %.2f",
+                             isLeft ? "Left" : "Right", amplitude, frequency, duration);
+                }
+            }
+            break;
+    }
+}
 
-            DriverLog("Haptic event for %s controller. Duration: %.2f, Frequency: %.2f, Amplitude: %.2f",
-                controller_role_ == vr::TrackedControllerRole_LeftHand ? "left" : "right",
-                duration, frequency, amplitude);
-            
-            // Here you could forward this haptic event to your external control program
-        }
+//-----------------------------------------------------------------------------
+// Purpose: Thread function to continuously update the pose
+//-----------------------------------------------------------------------------
+void VirtualControllerDriver::PoseUpdateThread()
+{
+    while (is_active_)
+    {
+        // Inform the vrserver that our tracked device's pose has updated
+        vr::VRServerDriverHost()->TrackedDevicePoseUpdated(controller_index_, GetPose(), sizeof(vr::DriverPose_t));
+
+        // Update our pose every five milliseconds
+        // In reality, you should update the pose whenever you have new data from your device
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
 }
 
@@ -259,11 +295,11 @@ void VirtualControllerDriver::UpdatePose(const vr::HmdQuaternion_t &orientation,
         }
     }
     
-    // Tell the driver that a new pose is available
+    // No need to call TrackedDevicePoseUpdated here as it's now handled by the pose update thread
+    
+    // Log occasional detailed pose information
     if (is_active_)
     {
-        vr::VRServerDriverHost()->TrackedDevicePoseUpdated(controller_index_, current_pose_, sizeof(vr::DriverPose_t));
-        // Log occasional detailed pose information
         if ((isLeft && s_leftControllerPoseUpdateCount % 100 == 0) || 
             (!isLeft && s_rightControllerPoseUpdateCount % 100 == 0)) { // Log every 100 updates
             DriverLog("%s controller pose detail - Position: [%.3f, %.3f, %.3f], Valid: %s, Result: %d", 

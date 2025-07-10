@@ -160,13 +160,30 @@ vr::EVRInitError VirtualHMDDriver::Activate(uint32_t unObjectId)
 	vr::VRProperties()->SetFloatProperty( container, vr::Prop_UserHeadToEyeDepthMeters_Float, 0.f );
 
 	// How long from the compositor to submit a frame to the time it takes to display it on the screen.
-	vr::VRProperties()->SetFloatProperty( container, vr::Prop_SecondsFromVsyncToPhotons_Float, 0.11f );
+	vr::VRProperties()->SetFloatProperty( container, vr::Prop_SecondsFromVsyncToPhotons_Float, 0.16f );
 
     // avoid "not fullscreen" warnings from vrmonitor
 	vr::VRProperties()->SetBoolProperty(container, vr::Prop_IsOnDesktop_Bool, false);
 
 	vr::VRProperties()->SetBoolProperty(container, vr::Prop_DisplayDebugMode_Bool, true);
 
+    // set proximity sensor to false
+    vr::VRProperties()->SetBoolProperty(container, vr::Prop_ContainsProximitySensor_Bool, false);
+
+    // set tracking style to inside out cameras
+    vr::VRProperties()->SetInt32Property(container, vr::Prop_HmdTrackingStyle_Int32, vr::HmdTrackingStyle_InsideOutCameras);
+    
+    // Initialize pose with default values
+    current_pose_ = {};
+    current_pose_.poseIsValid = true;
+    current_pose_.deviceIsConnected = true;
+    current_pose_.result = vr::TrackingResult_Running_OK;
+    current_pose_.qWorldFromDriverRotation = { 1.0, 0.0, 0.0, 0.0 };
+    current_pose_.qDriverFromHeadRotation = { 1.0, 0.0, 0.0, 0.0 };
+    
+    // Start the pose update thread
+    pose_update_thread_ = std::thread(&VirtualHMDDriver::PoseUpdateThread, this);
+    
     return vr::VRInitError_None;
 }
 
@@ -200,7 +217,15 @@ vr::DriverPose_t VirtualHMDDriver::GetPose()
 
 void VirtualHMDDriver::Deactivate()
 {
+    // Set is_active_ to false to signal the pose update thread to exit
     is_active_ = false;
+    
+    // Wait for the pose update thread to finish if it's running
+    if (pose_update_thread_.joinable())
+    {
+        pose_update_thread_.join();
+    }
+    
     device_index_ = vr::k_unTrackedDeviceIndexInvalid;
 }
 
@@ -223,6 +248,22 @@ void VirtualHMDDriver::ProcessEvent(const vr::VREvent_t &vrevent)
 // Track pose update frequency
 static std::chrono::steady_clock::time_point s_lastHmdPoseUpdate = std::chrono::steady_clock::now();
 static int s_hmdPoseUpdateCount = 0;
+
+//-----------------------------------------------------------------------------
+// Purpose: Thread function to continuously update the pose
+//-----------------------------------------------------------------------------
+void VirtualHMDDriver::PoseUpdateThread()
+{
+    while (is_active_)
+    {
+        // Inform the vrserver that our tracked device's pose has updated
+        vr::VRServerDriverHost()->TrackedDevicePoseUpdated(device_index_, GetPose(), sizeof(vr::DriverPose_t));
+
+        // Update our pose every five milliseconds
+        // In reality, you should update the pose whenever you have new data from your device
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+}
 
 void VirtualHMDDriver::UpdatePose(const vr::HmdQuaternion_t &orientation, const vr::HmdVector3d_t &position, 
                              const vr::HmdVector3d_t &velocity, const vr::HmdVector3d_t &angularVelocity)
@@ -252,6 +293,7 @@ void VirtualHMDDriver::UpdatePose(const vr::HmdQuaternion_t &orientation, const 
     
     // Mark the pose as valid
     current_pose_.poseIsValid = true;
+    current_pose_.deviceIsConnected = true;
     current_pose_.result = vr::TrackingResult_Running_OK;
     
     // Log pose update frequency
@@ -266,11 +308,11 @@ void VirtualHMDDriver::UpdatePose(const vr::HmdQuaternion_t &orientation, const 
         s_lastHmdPoseUpdate = now;
     }
     
-    // Tell the driver that a new pose is available
+    // No need to call TrackedDevicePoseUpdated here as it's now handled by the pose update thread
+    
+    // Log occasional detailed pose information
     if (is_active_)
     {
-        vr::VRServerDriverHost()->TrackedDevicePoseUpdated(device_index_, current_pose_, sizeof(vr::DriverPose_t));
-        // Log occasional detailed pose information
         if (s_hmdPoseUpdateCount % 100 == 0) { // Log every 100 updates
             DriverLog("HMD pose detail - Position: [%.3f, %.3f, %.3f], Valid: %s, Result: %d", 
                       position.v[0], position.v[1], position.v[2],

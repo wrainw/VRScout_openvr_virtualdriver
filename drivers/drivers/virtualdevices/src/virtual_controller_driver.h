@@ -70,6 +70,10 @@ private:
     std::mutex pose_mutex_;
     vr::DriverPose_t current_pose_;
     
+    // Thread for pose updates
+    std::thread pose_update_thread_;
+    void PoseUpdateThread();
+    
     // Button and analog state with mutex for thread safety
     std::mutex input_mutex_;
     std::array<bool, MyComponent_MAX> button_states_;

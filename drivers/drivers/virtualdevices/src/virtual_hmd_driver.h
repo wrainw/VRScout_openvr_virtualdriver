@@ -81,4 +81,8 @@ private:
     // Pose data with mutex for thread safety
     std::mutex pose_mutex_;
     vr::DriverPose_t current_pose_;
+    
+    // Thread for pose updates
+    std::thread pose_update_thread_;
+    void PoseUpdateThread();
 };

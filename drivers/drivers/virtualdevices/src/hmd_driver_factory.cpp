@@ -26,5 +26,5 @@ HMD_DLL_EXPORT void *HmdDriverFactory(const char *pInterfaceName, int *pReturnCo
         *pReturnCode = vr::VRInitError_Init_InterfaceNotFound;
     }
 
-    return nullptr;
+    return NULL;
 }

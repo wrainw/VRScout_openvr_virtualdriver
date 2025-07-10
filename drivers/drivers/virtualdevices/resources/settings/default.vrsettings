@@ -12,7 +12,7 @@
 	    "window_height": 1200,
 	    "render_width": 1512,
 	    "render_height": 1680,
-	    "vsync_to_photons": 0.011,
+	    "vsync_to_photons": 0.16,
 	    "display_frequency": 0
 	},
 	"virtualdevices_left_controller": {
