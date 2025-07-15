@@ -220,7 +220,7 @@ void VirtualControllerDriver::RunFrame()
     
     // Log input update frequency every 5 seconds
     if (elapsed >= 5) {
-        bool isLeft = (serial_number_.find("CTRL_L") != std::string::npos);
+        bool isLeft = (controller_role_ == vr::TrackedControllerRole_LeftHand);
         DriverLog("%s controller input update frequency: %d updates in %d seconds (%.2f Hz)", 
                   isLeft ? "Left" : "Right",
                   s_inputUpdateCount, elapsed, 
@@ -236,7 +236,7 @@ void VirtualControllerDriver::RunFrame()
     }
     
     // Update button states
-    bool isLeft = (serial_number_.find("CTRL_L") != std::string::npos);
+    bool isLeft = (controller_role_ == vr::TrackedControllerRole_LeftHand);
     
     // Log the device index and validity
     if (s_inputUpdateCount % 100 == 0) { // Log every 100 updates
@@ -360,7 +360,7 @@ void VirtualControllerDriver::ProcessEvent(const vr::VREvent_t &vrevent)
                     float frequency = vrevent.data.hapticVibration.fFrequency;
                     float duration = vrevent.data.hapticVibration.fDurationSeconds;
                     
-                    bool isLeft = (serial_number_.find("CTRL_L") != std::string::npos);
+                    bool isLeft = (controller_role_ == vr::TrackedControllerRole_LeftHand);
                     DriverLog("%s controller haptic feedback: Amplitude %.2f, Frequency %.2f, Duration %.2f",
                              isLeft ? "Left" : "Right", amplitude, frequency, duration);
                 }
@@ -416,7 +416,7 @@ void VirtualControllerDriver::UpdatePose(const vr::HmdQuaternion_t &orientation,
     current_pose_.result = vr::TrackingResult_Running_OK;
     
     // Log pose update frequency based on controller type (left or right)
-    bool isLeft = (serial_number_.find("CTRL_L") != std::string::npos);
+    bool isLeft = (controller_role_ == vr::TrackedControllerRole_LeftHand);
     auto now = std::chrono::steady_clock::now();
     
     if (isLeft) {
@@ -472,7 +472,7 @@ void VirtualControllerDriver::UpdateButtonState(VirtualControllerComponent compo
     
     // Only log if the state actually changed
     if (button_states_[component] != state) {
-        bool isLeft = (serial_number_.find("CTRL_L") != std::string::npos);
+        bool isLeft = (controller_role_ == vr::TrackedControllerRole_LeftHand);
         DriverLog("%s controller button %d changed from %s to %s", 
                  isLeft ? "Left" : "Right",
                  component,
