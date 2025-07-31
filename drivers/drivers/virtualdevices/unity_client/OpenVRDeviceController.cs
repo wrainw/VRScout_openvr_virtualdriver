@@ -35,6 +35,9 @@ public class OpenVRDeviceController : MonoBehaviour
     [Header("Debug")]
     public bool showDebugLogs = true;
     public bool sendTestButtonPresses = false;
+    
+    [Tooltip("Enable automatic pose updates in Update method. Set to false if another script will handle pose updates.")]
+    public bool enableAutomaticUpdates = true;
 
     // Private variables
     private NamedPipeClientStream pipeClient;
@@ -100,6 +103,9 @@ public class OpenVRDeviceController : MonoBehaviour
     // Update is called once per frame
     void Update()
     {
+        // Skip update if automatic updates are disabled
+        if (!enableAutomaticUpdates) return;
+        
         // Check if it's time to send an update
         if (isConnected && Time.time - lastUpdateTime >= updateInterval)
         {
@@ -108,19 +114,19 @@ public class OpenVRDeviceController : MonoBehaviour
             // Send HMD pose if available
             if (hmdTransform != null)
             {
-                SendHMDPose(hmdTransform);
+                SendHMDPose(hmdTransform, true); // Transform Unity pose to OpenVR pose
             }
 
             // Send left controller pose if available
             if (leftControllerTransform != null)
             {
-                SendControllerPose(leftControllerTransform, true);
+                SendControllerPose(leftControllerTransform, true, true); // Transform Unity pose to OpenVR pose
             }
 
             // Send right controller pose if available
             if (rightControllerTransform != null)
             {
-                SendControllerPose(rightControllerTransform, false);
+                SendControllerPose(rightControllerTransform, false, true); // Transform Unity pose to OpenVR pose
             }
 
             // Send test button presses if enabled
@@ -134,12 +140,16 @@ public class OpenVRDeviceController : MonoBehaviour
     // Clean up when the script is destroyed
     void OnDestroy()
     {
+        // Signal the connection thread to stop
         shouldConnect = false;
+        
+        // Disconnect from the server
         DisconnectFromServer();
         
+        // Wait for the connection thread to finish
         if (connectionThread != null && connectionThread.IsAlive)
         {
-            connectionThread.Join(1000); // Wait up to 1 second for thread to finish
+            connectionThread.Join(1000); // Wait up to 1 second for the thread to finish
         }
     }
 
@@ -202,7 +212,7 @@ public class OpenVRDeviceController : MonoBehaviour
     }
 
     // Send HMD pose to the server
-    private void SendHMDPose(Transform hmdTransform)
+    private void SendHMDPose(Transform hmdTransform, bool transformToOpenVR = false)
     {
         if (!isConnected) return;
 
@@ -230,6 +240,18 @@ public class OpenVRDeviceController : MonoBehaviour
                 angularVelocity = rb.angularVelocity;
             }
             
+            // Transform from Unity to OpenVR coordinate system if requested
+            if (transformToOpenVR)
+            {
+                // Unity uses left-handed, OpenVR uses right-handed coordinate system
+                position.z = -position.z;
+                rotation.x = -rotation.x;
+                rotation.y = -rotation.y;
+                velocity.z = -velocity.z;
+                angularVelocity.x = -angularVelocity.x;
+                angularVelocity.y = -angularVelocity.y;
+            }
+            
             // Create JSON message
             string json = $"{{\"command\":\"hmd_pose\"," +
                           $"\"pos_x\":{position.x},\"pos_y\":{position.y},\"pos_z\":{position.z}," +
@@ -249,7 +271,7 @@ public class OpenVRDeviceController : MonoBehaviour
     }
 
     // Send controller pose to the server
-    private void SendControllerPose(Transform controllerTransform, bool isLeft)
+    private void SendControllerPose(Transform controllerTransform, bool isLeft, bool transformToOpenVR = false)
     {
         if (!isConnected) return;
 
@@ -275,6 +297,18 @@ public class OpenVRDeviceController : MonoBehaviour
             {
                 velocity = rb.velocity;
                 angularVelocity = rb.angularVelocity;
+            }
+            
+            // Transform from Unity to OpenVR coordinate system if requested
+            if (transformToOpenVR)
+            {
+                // Unity uses left-handed, OpenVR uses right-handed coordinate system
+                position.z = -position.z;
+                rotation.x = -rotation.x;
+                rotation.y = -rotation.y;
+                velocity.z = -velocity.z;
+                angularVelocity.x = -angularVelocity.x;
+                angularVelocity.y = -angularVelocity.y;
             }
             
             // Create JSON message
@@ -360,7 +394,7 @@ public class OpenVRDeviceController : MonoBehaviour
     }
 
     // Send controller analog values to the server
-    private void SendControllerAnalogValues(bool isLeft, float triggerValue, float trackpadX, float trackpadY)
+    private void SendControllerAnalogValues(bool isLeft, float triggerValue, float grip_value)
     {
         if (!isConnected) return;
 
@@ -369,13 +403,15 @@ public class OpenVRDeviceController : MonoBehaviour
             // Create JSON message
             string controllerType = isLeft ? "left_controller_analog" : "right_controller_analog";
             
-            // The IPC server only processes "trigger_value", so we'll only send that
+            // The IPC server processes "trigger_value" and "grip_value"
             string json = $"{{\"command\":\"{controllerType}\"," +
-                          $"\"trigger_value\":{triggerValue}" +
+                          $"\"trigger_value\":{triggerValue}," +
+                          $"\"grip_value\":{grip_value}" +
                           $"}}";
             
             // Send message
             pipeWriter.WriteLine(json);
+            pipeWriter.Flush(); // Ensure the message is sent immediately
             LogDebug($"Sent analog values: {json}");
         }
         catch (Exception e)
@@ -395,22 +431,81 @@ public class OpenVRDeviceController : MonoBehaviour
             LogDebug($"Switched to {(isLeftControllerTarget ? "LEFT" : "RIGHT")} controller");
         }
         
-        // Toggle button states on key down events (not continuous press)
+        // Set button states on KeyDown and reset on KeyUp
         if (isLeftControllerTarget)
         {
-            // Toggle trigger click
+            // Handle trigger click
             if (Input.GetKeyDown(triggerClickKey))
             {
-                leftTriggerClick = !leftTriggerClick;
-                LogDebug($"LEFT trigger click toggled to: {leftTriggerClick}");
+                leftTriggerClick = true;
+                LogDebug($"LEFT trigger click set to: {leftTriggerClick}");
+            }
+            else if (Input.GetKeyUp(triggerClickKey))
+            {
+                leftTriggerClick = false;
+                LogDebug($"LEFT trigger click reset to: {leftTriggerClick}");
             }
             
-            // Toggle other button states
-            if (Input.GetKeyDown(KeyCode.T)) { leftATouch = !leftATouch; LogDebug($"LEFT A touch toggled to: {leftATouch}"); }
-            if (Input.GetKeyDown(KeyCode.C)) { leftAClick = !leftAClick; LogDebug($"LEFT A click toggled to: {leftAClick}"); }
-            if (Input.GetKeyDown(KeyCode.G)) { leftGripClick = !leftGripClick; LogDebug($"LEFT grip click toggled to: {leftGripClick}"); }
-            if (Input.GetKeyDown(KeyCode.S)) { leftSystemClick = !leftSystemClick; LogDebug($"LEFT system click toggled to: {leftSystemClick}"); }
-            if (Input.GetKeyDown(KeyCode.M)) { leftMenuClick = !leftMenuClick; LogDebug($"LEFT menu click toggled to: {leftMenuClick}"); }
+            // Handle other button states
+            // A Touch
+            if (Input.GetKeyDown(KeyCode.T)) 
+            { 
+                leftATouch = true; 
+                LogDebug($"LEFT A touch set to: {leftATouch}"); 
+            }
+            else if (Input.GetKeyUp(KeyCode.T)) 
+            { 
+                leftATouch = false; 
+                LogDebug($"LEFT A touch reset to: {leftATouch}"); 
+            }
+            
+            // A Click
+            if (Input.GetKeyDown(KeyCode.C)) 
+            { 
+                leftAClick = true; 
+                LogDebug($"LEFT A click set to: {leftAClick}"); 
+            }
+            else if (Input.GetKeyUp(KeyCode.C)) 
+            { 
+                leftAClick = false; 
+                LogDebug($"LEFT A click reset to: {leftAClick}"); 
+            }
+            
+            // Grip Click
+            if (Input.GetKeyDown(KeyCode.G)) 
+            { 
+                leftGripClick = true; 
+                LogDebug($"LEFT grip click set to: {leftGripClick}"); 
+            }
+            else if (Input.GetKeyUp(KeyCode.G)) 
+            { 
+                leftGripClick = false; 
+                LogDebug($"LEFT grip click reset to: {leftGripClick}"); 
+            }
+            
+            // System Click
+            if (Input.GetKeyDown(KeyCode.S)) 
+            { 
+                leftSystemClick = true; 
+                LogDebug($"LEFT system click set to: {leftSystemClick}"); 
+            }
+            else if (Input.GetKeyUp(KeyCode.S)) 
+            { 
+                leftSystemClick = false; 
+                LogDebug($"LEFT system click reset to: {leftSystemClick}"); 
+            }
+            
+            // Menu Click
+            if (Input.GetKeyDown(KeyCode.M)) 
+            { 
+                leftMenuClick = true; 
+                LogDebug($"LEFT menu click set to: {leftMenuClick}"); 
+            }
+            else if (Input.GetKeyUp(KeyCode.M)) 
+            { 
+                leftMenuClick = false; 
+                LogDebug($"LEFT menu click reset to: {leftMenuClick}"); 
+            }
             
             // Check if left controller button states have changed from what was previously sent
             bool leftChanged = (leftTriggerClick != prevLeftTriggerClick) ||
@@ -444,19 +539,78 @@ public class OpenVRDeviceController : MonoBehaviour
         }
         else // Right controller is targeted
         {
-            // Toggle trigger click
+            // Handle trigger click
             if (Input.GetKeyDown(triggerClickKey))
             {
-                rightTriggerClick = !rightTriggerClick;
-                LogDebug($"RIGHT trigger click toggled to: {rightTriggerClick}");
+                rightTriggerClick = true;
+                LogDebug($"RIGHT trigger click set to: {rightTriggerClick}");
+            }
+            else if (Input.GetKeyUp(triggerClickKey))
+            {
+                rightTriggerClick = false;
+                LogDebug($"RIGHT trigger click reset to: {rightTriggerClick}");
             }
             
-            // Toggle other button states
-            if (Input.GetKeyDown(KeyCode.T)) { rightATouch = !rightATouch; LogDebug($"RIGHT A touch toggled to: {rightATouch}"); }
-            if (Input.GetKeyDown(KeyCode.C)) { rightAClick = !rightAClick; LogDebug($"RIGHT A click toggled to: {rightAClick}"); }
-            if (Input.GetKeyDown(KeyCode.G)) { rightGripClick = !rightGripClick; LogDebug($"RIGHT grip click toggled to: {rightGripClick}"); }
-            if (Input.GetKeyDown(KeyCode.S)) { rightSystemClick = !rightSystemClick; LogDebug($"RIGHT system click toggled to: {rightSystemClick}"); }
-            if (Input.GetKeyDown(KeyCode.M)) { rightMenuClick = !rightMenuClick; LogDebug($"RIGHT menu click toggled to: {rightMenuClick}"); }
+            // Handle other button states
+            // A Touch
+            if (Input.GetKeyDown(KeyCode.T)) 
+            { 
+                rightATouch = true; 
+                LogDebug($"RIGHT A touch set to: {rightATouch}"); 
+            }
+            else if (Input.GetKeyUp(KeyCode.T)) 
+            { 
+                rightATouch = false; 
+                LogDebug($"RIGHT A touch reset to: {rightATouch}"); 
+            }
+            
+            // A Click
+            if (Input.GetKeyDown(KeyCode.C)) 
+            { 
+                rightAClick = true; 
+                LogDebug($"RIGHT A click set to: {rightAClick}"); 
+            }
+            else if (Input.GetKeyUp(KeyCode.C)) 
+            { 
+                rightAClick = false; 
+                LogDebug($"RIGHT A click reset to: {rightAClick}"); 
+            }
+            
+            // Grip Click
+            if (Input.GetKeyDown(KeyCode.G)) 
+            { 
+                rightGripClick = true; 
+                LogDebug($"RIGHT grip click set to: {rightGripClick}"); 
+            }
+            else if (Input.GetKeyUp(KeyCode.G)) 
+            { 
+                rightGripClick = false; 
+                LogDebug($"RIGHT grip click reset to: {rightGripClick}"); 
+            }
+            
+            // System Click
+            if (Input.GetKeyDown(KeyCode.S)) 
+            { 
+                rightSystemClick = true; 
+                LogDebug($"RIGHT system click set to: {rightSystemClick}"); 
+            }
+            else if (Input.GetKeyUp(KeyCode.S)) 
+            { 
+                rightSystemClick = false; 
+                LogDebug($"RIGHT system click reset to: {rightSystemClick}"); 
+            }
+            
+            // Menu Click
+            if (Input.GetKeyDown(KeyCode.M)) 
+            { 
+                rightMenuClick = true; 
+                LogDebug($"RIGHT menu click set to: {rightMenuClick}"); 
+            }
+            else if (Input.GetKeyUp(KeyCode.M)) 
+            { 
+                rightMenuClick = false; 
+                LogDebug($"RIGHT menu click reset to: {rightMenuClick}"); 
+            }
             
             // Check if right controller button states have changed
             bool rightChanged = (rightTriggerClick != prevRightTriggerClick) ||
@@ -497,12 +651,12 @@ public class OpenVRDeviceController : MonoBehaviour
             // Set trigger value to 1 when ENTER is pressed
             if (isLeftControllerTarget)
             {
-                SendControllerAnalogValues(true, 1.0f, 0, 0);
+                SendControllerAnalogValues(true, 1.0f, 0);
                 LogDebug("LEFT trigger value set to 1.0");
             }
             else
             {
-                SendControllerAnalogValues(false, 1.0f, 0, 0);
+                SendControllerAnalogValues(false, 1.0f, 0);
                 LogDebug("RIGHT trigger value set to 1.0");
             }
         }
@@ -511,13 +665,43 @@ public class OpenVRDeviceController : MonoBehaviour
             // Reset trigger value to 0 when ENTER is released
             if (isLeftControllerTarget)
             {
-                SendControllerAnalogValues(true, 0.0f, 0, 0);
+                SendControllerAnalogValues(true, 0.0f, 0);
                 LogDebug("LEFT trigger value reset to 0.0");
             }
             else
             {
-                SendControllerAnalogValues(false, 0.0f, 0, 0);
+                SendControllerAnalogValues(false, 0.0f, 0);
                 LogDebug("RIGHT trigger value reset to 0.0");
+            }
+        }
+        
+        // Check for grip key to simulate grip value
+        if (Input.GetKey(KeyCode.G))
+        {
+            // Set grip value to 1 when G is pressed
+            if (isLeftControllerTarget)
+            {
+                SendControllerAnalogValues(true, 0, 1.0f);
+                LogDebug("LEFT grip value set to 1.0");
+            }
+            else
+            {
+                SendControllerAnalogValues(false, 0, 1.0f);
+                LogDebug("RIGHT grip value set to 1.0");
+            }
+        }
+        else if (Input.GetKeyUp(KeyCode.G))
+        {
+            // Reset grip value to 0 when G is released
+            if (isLeftControllerTarget)
+            {
+                SendControllerAnalogValues(true, 0, 0.0f);
+                LogDebug("LEFT grip value reset to 0.0");
+            }
+            else
+            {
+                SendControllerAnalogValues(false, 0, 0.0f);
+                LogDebug("RIGHT grip value reset to 0.0");
             }
         }
     }
@@ -550,49 +734,185 @@ public class OpenVRDeviceController : MonoBehaviour
     public void SetTriggerClick(bool isLeft, bool isPressed)
     {
         if (!isConnected) return;
-        SendControllerButtonState(isLeft, trigger_click: isPressed);
+        SendControllerButtonState(isLeft, 
+            trigger_click: isPressed);
+    }
+    
+    public void SetTriggerTouch(bool isLeft, bool isTouched)
+    {
+        if (!isConnected) return;
+        SendControllerButtonState(isLeft, 
+            trigger_touch: isTouched);
     }
     
     public void SetGripClick(bool isLeft, bool isPressed)
     {
         if (!isConnected) return;
-        SendControllerButtonState(isLeft, grip_click: isPressed);
+        SendControllerButtonState(isLeft, 
+            grip_click: isPressed);
+    }
+    
+    public void SetGripTouch(bool isLeft, bool isTouched)
+    {
+        if (!isConnected) return;
+        SendControllerButtonState(isLeft, 
+            grip_touch: isTouched);
     }
     
     public void SetMenuClick(bool isLeft, bool isPressed)
     {
         if (!isConnected) return;
-        // Menu click is not part of Oculus Touch, so we don't map it
-        // SendControllerButtonState(isLeft);
+        // Menu click maps to B button for right controller and A button for left controller in Oculus Touch
+        if (isLeft)
+            SendControllerButtonState(isLeft, a_click: isPressed);
+        else
+            SendControllerButtonState(isLeft, b_click: isPressed);
     }
     
     public void SetSystemClick(bool isLeft, bool isPressed)
     {
         if (!isConnected) return;
-        SendControllerButtonState(isLeft, system_click: isPressed);
+        SendControllerButtonState(isLeft, 
+            system_click: isPressed);
     }
     
-    public void SetTrackpadTouch(bool isLeft, bool isTouched)
+    public void SetSystemTouch(bool isLeft, bool isTouched)
     {
         if (!isConnected) return;
-        SendControllerButtonState(isLeft, false, isTouched, false, false, false, false);
+        SendControllerButtonState(isLeft, 
+            system_touch: isTouched);
     }
     
-    public void SetTrackpadClick(bool isLeft, bool isPressed)
+    public void SetJoystickTouch(bool isLeft, bool isTouched)
     {
         if (!isConnected) return;
-        SendControllerButtonState(isLeft, false, false, isPressed, false, false, false);
+        SendControllerButtonState(isLeft, 
+            joystick_touch: isTouched);
+    }
+    
+    public void SetJoystickClick(bool isLeft, bool isPressed)
+    {
+        if (!isConnected) return;
+        SendControllerButtonState(isLeft, 
+            joystick_click: isPressed);
+    }
+    
+    public void SetAButtonTouch(bool isLeft, bool isTouched)
+    {
+        if (!isConnected) return;
+        SendControllerButtonState(isLeft, 
+            a_touch: isTouched);
+    }
+    
+    public void SetAButtonClick(bool isLeft, bool isPressed)
+    {
+        if (!isConnected) return;
+        SendControllerButtonState(isLeft, 
+            a_click: isPressed);
+    }
+    
+    public void SetBButtonTouch(bool isLeft, bool isTouched)
+    {
+        if (!isConnected) return;
+        SendControllerButtonState(isLeft, 
+            b_touch: isTouched);
+    }
+    
+    public void SetBButtonClick(bool isLeft, bool isPressed)
+    {
+        if (!isConnected) return;
+        SendControllerButtonState(isLeft, 
+            b_click: isPressed);
+    }
+    
+    public void SetThumbrestTouch(bool isLeft, bool isTouched)
+    {
+        if (!isConnected) return;
+        SendControllerButtonState(isLeft, 
+            thumbrest_touch: isTouched);
     }
     
     public void SetTriggerValue(bool isLeft, float value)
     {
         if (!isConnected) return;
-        SendControllerAnalogValues(isLeft, value, 0, 0);
+        SendControllerAnalogValues(isLeft, value, 0);
     }
     
-    public void SetTrackpadPosition(bool isLeft, float x, float y)
+    public void SetJoystickPosition(bool isLeft, float x, float y)
     {
         if (!isConnected) return;
-        SendControllerAnalogValues(isLeft, 0, x, y);
+        // Note: The IPC server currently only processes trigger_value
+        // This method is kept for future compatibility if joystick values are supported
+        SendControllerAnalogValues(isLeft, x, y);
+    }
+    
+    /// <summary>
+    /// Check if connected to the OpenVR driver
+    /// </summary>
+    /// <returns>True if connected to the driver</returns>
+    public bool IsConnectedToDriver()
+    {
+        return isConnected;
+    }
+    
+    /// <summary>
+    /// Apply pose data from PoseReplayFrame to OpenVR devices
+    /// </summary>
+    /// <param name="frame">The pose frame containing position, rotation, and button states</param>
+    public void ApplyPoseToOpenVR(XRT_OVR_Grabber.PoseReplayFrame frame)
+    {
+        if (!isConnected || frame == null)
+        {
+            return;
+        }
+        
+        try
+        {
+            // Apply HMD pose using transform
+            hmdTransform.position = frame.hmdPosition;
+            hmdTransform.rotation = frame.hmdRotation;
+            SendHMDPose(hmdTransform, true); // Transform Unity pose to OpenVR pose
+            
+            // Apply left controller pose using transform
+            leftControllerTransform.position = frame.leftControllerPosition;
+            leftControllerTransform.rotation = frame.leftControllerRotation;
+            SendControllerPose(leftControllerTransform, true, true); // Transform Unity pose to OpenVR pose
+            
+            // Apply left controller button states
+            // Only send analog values if button states are different from the current state to avoid flooding the pipe
+            if (leftTriggerClick != frame.leftTriggerState)
+            {
+                SendControllerAnalogValues(true, 1.0f if frame.leftTriggerState else 0.0f, 0);
+                leftTriggerClick = frame.leftTriggerState;
+            }
+            
+            if (leftGripClick != frame.leftGripState)
+            {
+                SendControllerAnalogValues(true, 0, 1.0f if frame.leftGripState else 0.0f);
+                leftGripClick = frame.leftGripState;
+            }
+            
+            // Apply right controller pose using transform
+            rightControllerTransform.position = frame.rightControllerPosition;
+            rightControllerTransform.rotation = frame.rightControllerRotation;
+            SendControllerPose(rightControllerTransform, false, true); // Transform Unity pose to OpenVR pose
+            
+            // Apply right controller button states
+            if (rightTriggerClick != frame.rightTriggerState)
+            {
+                SendControllerAnalogValues(false, 1.0f if frame.rightTriggerState else 0.0f, 0);
+                rightTriggerClick = frame.rightTriggerState;
+            }
+            
+            if (rightGripClick != frame.rightGripState)
+            {
+                SendControllerAnalogValues(false, 0, 1.0f if frame.rightGripState else 0.0f);
+                rightGripClick = frame.rightGripState;
+            }
+        }
+        catch (Exception e)
+        {
+            Debug.LogError($"[OpenVRDeviceController] Error applying pose to OpenVR: {e.Message}");
+        }
     }
 }
