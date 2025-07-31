@@ -882,13 +882,13 @@ public class OpenVRDeviceController : MonoBehaviour
             // Only send analog values if button states are different from the current state to avoid flooding the pipe
             if (leftTriggerClick != frame.leftTriggerState)
             {
-                SendControllerAnalogValues(true, 1.0f if frame.leftTriggerState else 0.0f, 0);
+                SendControllerAnalogValues(true, frame.leftTriggerState ? 1.0f : 0.0f, 0);
                 leftTriggerClick = frame.leftTriggerState;
             }
             
             if (leftGripClick != frame.leftGripState)
             {
-                SendControllerAnalogValues(true, 0, 1.0f if frame.leftGripState else 0.0f);
+                SendControllerAnalogValues(true, 0, frame.leftGripState ? 1.0f : 0.0f);
                 leftGripClick = frame.leftGripState;
             }
             
@@ -900,13 +900,13 @@ public class OpenVRDeviceController : MonoBehaviour
             // Apply right controller button states
             if (rightTriggerClick != frame.rightTriggerState)
             {
-                SendControllerAnalogValues(false, 1.0f if frame.rightTriggerState else 0.0f, 0);
+                SendControllerAnalogValues(false, frame.rightTriggerState ? 1.0f : 0.0f, 0);
                 rightTriggerClick = frame.rightTriggerState;
             }
             
             if (rightGripClick != frame.rightGripState)
             {
-                SendControllerAnalogValues(false, 0, 1.0f if frame.rightGripState else 0.0f);
+                SendControllerAnalogValues(false, 0, frame.rightGripState ? 1.0f : 0.0f);
                 rightGripClick = frame.rightGripState;
             }
         }
