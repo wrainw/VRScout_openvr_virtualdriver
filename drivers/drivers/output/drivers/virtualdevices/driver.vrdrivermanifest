@@ -1,0 +1,7 @@
+{
+	"alwaysActivate": true,
+	"name": "virtualdevices",
+	"directory": "",
+	"resourceOnly": false,
+	"hmd_presence": []
+}
