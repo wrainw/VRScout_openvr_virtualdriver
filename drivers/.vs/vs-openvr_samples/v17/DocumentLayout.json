@@ -1,0 +1,69 @@
+{
+  "Version": 1,
+  "WorkspaceRootPath": "D:\\AItools\\openvr-master\\samples\\drivers\\",
+  "Documents": [
+    {
+      "AbsoluteMoniker": "D:0:0:{1A008D17-0760-4179-8D42-995C5FF1C8D6}|drivers\\simplehmd\\simplehmd.vcxproj|D:\\AItools\\openvr-master\\samples\\drivers\\drivers\\simplehmd\\src\\hmd_device_driver.cpp||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}",
+      "RelativeMoniker": "D:0:0:{1A008D17-0760-4179-8D42-995C5FF1C8D6}|drivers\\simplehmd\\simplehmd.vcxproj|solutionrelative:drivers\\simplehmd\\src\\hmd_device_driver.cpp||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{1A008D17-0760-4179-8D42-995C5FF1C8D6}|drivers\\simplehmd\\simplehmd.vcxproj|D:\\AItools\\openvr-master\\samples\\drivers\\drivers\\simplehmd\\src\\device_provider.cpp||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}",
+      "RelativeMoniker": "D:0:0:{1A008D17-0760-4179-8D42-995C5FF1C8D6}|drivers\\simplehmd\\simplehmd.vcxproj|solutionrelative:drivers\\simplehmd\\src\\device_provider.cpp||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{13391803-5E60-4BED-9B54-F9004412E16C}|drivers\\simplecontroller\\simplecontroller.vcxproj|D:\\AItools\\openvr-master\\samples\\drivers\\drivers\\simplecontroller\\src\\controller_device_driver.cpp||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}",
+      "RelativeMoniker": "D:0:0:{13391803-5E60-4BED-9B54-F9004412E16C}|drivers\\simplecontroller\\simplecontroller.vcxproj|solutionrelative:drivers\\simplecontroller\\src\\controller_device_driver.cpp||{D0E1A5C6-B359-4E41-9B60-3365922C2A22}"
+    }
+  ],
+  "DocumentGroupContainers": [
+    {
+      "Orientation": 0,
+      "VerticalTabListWidth": 256,
+      "DocumentGroups": [
+        {
+          "DockedWidth": 200,
+          "SelectedChildIndex": 0,
+          "Children": [
+            {
+              "$type": "Document",
+              "DocumentIndex": 0,
+              "Title": "hmd_device_driver.cpp",
+              "DocumentMoniker": "D:\\AItools\\openvr-master\\samples\\drivers\\drivers\\simplehmd\\src\\hmd_device_driver.cpp",
+              "RelativeDocumentMoniker": "drivers\\simplehmd\\src\\hmd_device_driver.cpp",
+              "ToolTip": "D:\\AItools\\openvr-master\\samples\\drivers\\drivers\\simplehmd\\src\\hmd_device_driver.cpp",
+              "RelativeToolTip": "drivers\\simplehmd\\src\\hmd_device_driver.cpp",
+              "ViewState": "AQIAAAAAAAAAAAAAAADwvwAAAAAAAAAA",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000677|",
+              "WhenOpened": "2025-07-08T23:17:16.049Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 1,
+              "Title": "device_provider.cpp",
+              "DocumentMoniker": "D:\\AItools\\openvr-master\\samples\\drivers\\drivers\\simplehmd\\src\\device_provider.cpp",
+              "RelativeDocumentMoniker": "drivers\\simplehmd\\src\\device_provider.cpp",
+              "ToolTip": "D:\\AItools\\openvr-master\\samples\\drivers\\drivers\\simplehmd\\src\\device_provider.cpp",
+              "RelativeToolTip": "drivers\\simplehmd\\src\\device_provider.cpp",
+              "ViewState": "AQIAAAAAAAAAAAAAAADwvwAAAAAAAAAA",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000677|",
+              "WhenOpened": "2025-07-08T23:17:08.461Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 2,
+              "Title": "controller_device_driver.cpp",
+              "DocumentMoniker": "D:\\AItools\\openvr-master\\samples\\drivers\\drivers\\simplecontroller\\src\\controller_device_driver.cpp",
+              "RelativeDocumentMoniker": "drivers\\simplecontroller\\src\\controller_device_driver.cpp",
+              "ToolTip": "D:\\AItools\\openvr-master\\samples\\drivers\\drivers\\simplecontroller\\src\\controller_device_driver.cpp",
+              "RelativeToolTip": "drivers\\simplecontroller\\src\\controller_device_driver.cpp",
+              "ViewState": "AQIAAAAAAAAAAAAAAADwvwAAAAAAAAAA",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000677|",
+              "WhenOpened": "2025-07-08T23:16:43.569Z"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
