@@ -27,6 +27,23 @@ vr::EVRInitError VirtualDeviceProvider::Init(vr::IVRDriverContext *pDriverContex
     hmd_device_ = std::make_unique<VirtualHMDDriver>();
     left_controller_device_ = std::make_unique<VirtualControllerDriver>(vr::TrackedControllerRole_LeftHand);
     right_controller_device_ = std::make_unique<VirtualControllerDriver>(vr::TrackedControllerRole_RightHand);
+    // Create our virtual trackers and add them to SteamVR
+    const unsigned int number_of_trackers = 3;
+	for ( unsigned int i = 0; i < number_of_trackers; i++ )
+	{
+
+		std::unique_ptr< MyTrackerDeviceDriver > tracker_device = std::make_unique< MyTrackerDeviceDriver >( i );
+		// TrackedDeviceAdded returning true means we have had our device added to SteamVR.
+		if ( !vr::VRServerDriverHost()->TrackedDeviceAdded( tracker_device->MyGetSerialNumber().c_str(),
+				 vr::TrackedDeviceClass_GenericTracker, tracker_device.get() ) )
+		{
+			DriverLog( "Failed to create tracker devices!" );
+			// We failed? Return early.
+			return vr::VRInitError_Driver_Unknown;
+		}
+
+		my_tracker_devices_.emplace_back( std::move( tracker_device ) );
+	}
 
     // Add HMD to SteamVR
     if (!vr::VRServerDriverHost()->TrackedDeviceAdded(
@@ -59,10 +76,16 @@ vr::EVRInitError VirtualDeviceProvider::Init(vr::IVRDriverContext *pDriverContex
     }
 
     // Initialize IPC server
+    std::vector<MyTrackerDeviceDriver*> tracker_pointers;
+    for (const auto& tracker : my_tracker_devices_)
+    {
+        tracker_pointers.push_back(tracker.get());
+    }
     ipc_server_ = std::make_unique<IPCServer>(
         hmd_device_.get(), 
         left_controller_device_.get(), 
-        right_controller_device_.get());
+        right_controller_device_.get(),
+        tracker_pointers);
     
     if (!ipc_server_->Start())
     {
@@ -103,6 +126,14 @@ void VirtualDeviceProvider::RunFrame()
         right_controller_device_->RunFrame();
     }
 
+    if (!my_tracker_devices_.empty())
+    {
+        for ( const auto &tracker : my_tracker_devices_ )
+		{
+			tracker->MyRunFrame();
+		}
+    }
+
     // Process SteamVR events
     vr::VREvent_t vrevent{};
     while (vr::VRServerDriverHost()->PollNextEvent(&vrevent, sizeof(vr::VREvent_t)))
@@ -120,6 +151,13 @@ void VirtualDeviceProvider::RunFrame()
         if (right_controller_device_)
         {
             right_controller_device_->ProcessEvent(vrevent);
+        }
+        if (!my_tracker_devices_.empty())
+        {
+            for ( const auto &tracker : my_tracker_devices_ )
+			{
+				tracker->MyProcessEvent( vrevent );
+			}
         }
     }
 }
@@ -154,4 +192,9 @@ void VirtualDeviceProvider::Cleanup()
     hmd_device_.reset();
     left_controller_device_.reset();
     right_controller_device_.reset();
+
+    for ( auto &tracker : my_tracker_devices_ )
+	{
+		tracker = nullptr;
+	}
 }

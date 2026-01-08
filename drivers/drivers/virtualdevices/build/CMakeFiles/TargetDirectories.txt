@@ -1,0 +1,5 @@
+D:/AItools/openvr-master/samples/drivers/drivers/virtualdevices/build/CMakeFiles/virtualdevices.dir
+D:/AItools/openvr-master/samples/drivers/drivers/virtualdevices/build/CMakeFiles/ALL_BUILD.dir
+D:/AItools/openvr-master/samples/drivers/drivers/virtualdevices/build/CMakeFiles/ZERO_CHECK.dir
+D:/AItools/openvr-master/samples/drivers/drivers/virtualdevices/build/utils/vrmath/CMakeFiles/util_vrmath.dir
+D:/AItools/openvr-master/samples/drivers/drivers/virtualdevices/build/utils/driverlog/CMakeFiles/util_driverlog.dir

@@ -1,0 +1,15 @@
+{
+  "jsonid": "input_binding",
+  "controller_type": "vive_tracker_waist",
+  "description": "Default waist tracker binding",
+  "bindings": {
+    "/actions/default": {
+      "poses": [
+        {
+          "output": "/user/waist/pose/raw",
+          "source": "/pose/raw"
+        }
+      ]
+    }
+  }
+}

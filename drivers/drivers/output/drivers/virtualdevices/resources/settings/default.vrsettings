@@ -20,5 +20,8 @@
 	},
 	"virtualdevices_right_controller": {
 		"controller_serial_number": "VirtualController-Right-DEF456"
+	},
+	"driver_simpletrackers" : {
+      	"enable" : true,
 	}
 }

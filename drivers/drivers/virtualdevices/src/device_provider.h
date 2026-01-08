@@ -5,6 +5,7 @@
 
 #include "virtual_hmd_driver.h"
 #include "virtual_controller_driver.h"
+#include "tracker_device_driver.h"
 #include "ipc_server.h"
 #include "openvr_driver.h"
 
@@ -27,5 +28,6 @@ private:
     std::unique_ptr<VirtualHMDDriver> hmd_device_;
     std::unique_ptr<VirtualControllerDriver> left_controller_device_;
     std::unique_ptr<VirtualControllerDriver> right_controller_device_;
+    std::vector< std::unique_ptr< MyTrackerDeviceDriver > > my_tracker_devices_;
     std::unique_ptr<IPCServer> ipc_server_;
 };

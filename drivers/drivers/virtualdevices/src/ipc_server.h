@@ -12,6 +12,7 @@
 // Forward declarations
 class VirtualHMDDriver;
 class VirtualControllerDriver;
+class MyTrackerDeviceDriver;
 
 // IPC Server class to handle communication with external control programs
 class IPCServer
@@ -19,7 +20,8 @@ class IPCServer
 public:
     IPCServer(VirtualHMDDriver* hmd, 
               VirtualControllerDriver* left_controller,
-              VirtualControllerDriver* right_controller);
+              VirtualControllerDriver* right_controller,
+              const std::vector<MyTrackerDeviceDriver*>& trackers);
     ~IPCServer();
 
     // Start and stop the IPC server
@@ -41,11 +43,13 @@ private:
     void HandleControllerPoseUpdate(const std::string& json_data, bool is_left);
     void HandleControllerButtonUpdate(const std::string& json_data, bool is_left);
     void HandleControllerAnalogUpdate(const std::string& json_data, bool is_left);
+    void HandleTrackerPoseUpdate(const std::string& json_data);
 
     // Device references (not owned by this class)
     VirtualHMDDriver* hmd_;
     VirtualControllerDriver* left_controller_;
     VirtualControllerDriver* right_controller_;
+    std::vector<MyTrackerDeviceDriver*> trackers_;
     
     // IPC server state
     std::atomic<bool> running_;

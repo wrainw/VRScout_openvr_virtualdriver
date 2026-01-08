@@ -9,6 +9,7 @@ set(SOURCES
     src/device_provider.cpp
     src/virtual_hmd_driver.cpp
     src/virtual_controller_driver.cpp
+    src/tracker_device_driver.cpp
     src/ipc_server.cpp
     src/hmd_driver_factory.cpp
 )
@@ -17,6 +18,7 @@ set(HEADERS
     src/device_provider.h
     src/virtual_hmd_driver.h
     src/virtual_controller_driver.h
+    src/tracker_device_driver.h
     src/ipc_server.h
 )
 

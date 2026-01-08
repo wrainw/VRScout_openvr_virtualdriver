@@ -3,6 +3,7 @@
 #include "driverlog.h"
 #include "virtual_hmd_driver.h"
 #include "virtual_controller_driver.h"
+#include "tracker_device_driver.h"
 
 #include <Windows.h>
 #include <sstream>
@@ -44,8 +45,9 @@ const int BUFFER_SIZE = 4096;
 
 IPCServer::IPCServer(VirtualHMDDriver* hmd, 
                    VirtualControllerDriver* left_controller,
-                   VirtualControllerDriver* right_controller)
-    : hmd_(hmd), left_controller_(left_controller), right_controller_(right_controller),
+                   VirtualControllerDriver* right_controller,
+                   const std::vector<MyTrackerDeviceDriver*>& trackers)
+    : hmd_(hmd), left_controller_(left_controller), right_controller_(right_controller), trackers_(trackers),
       running_(false), ipc_handle_(INVALID_HANDLE_VALUE)
 {
     buffer_.resize(BUFFER_SIZE);
@@ -336,6 +338,11 @@ void IPCServer::HandleMessage(const std::string& message)
         DriverLog("Processing right controller analog update");
         HandleControllerAnalogUpdate(message, false);
     }
+    else if (commandType == "tracker_pose")
+    {
+        DriverLog("Processing tracker pose update");
+        HandleTrackerPoseUpdate(message);
+    }
     else
     {
         DriverLog("Unknown command type: %s", commandType.c_str());
@@ -556,6 +563,37 @@ void IPCServer::HandleControllerButtonUpdate(const std::string& json_data, bool 
     DriverLog("%s controller index: %u", 
               is_left ? "Left" : "Right", 
               controller->GetDeviceIndex());
+}
+
+void IPCServer::HandleTrackerPoseUpdate(const std::string& json_data)
+{
+    int tracker_id = std::stoi(ExtractJsonValue(json_data, "tracker_id"));
+
+    if (tracker_id < 0 || tracker_id >= trackers_.size() || !trackers_[tracker_id])
+    {
+        DriverLog("Error: Invalid tracker ID or tracker is null for pose update");
+        return;
+    }
+
+    MyTrackerDeviceDriver* tracker = trackers_[tracker_id];
+
+    // Extract position
+    double pos_x = ExtractJsonDouble(json_data, "pos_x");
+    double pos_y = ExtractJsonDouble(json_data, "pos_y");
+    double pos_z = ExtractJsonDouble(json_data, "pos_z");
+
+    // Extract orientation (quaternion)
+    double quat_w = ExtractJsonDouble(json_data, "quat_w", 1.0);
+    double quat_x = ExtractJsonDouble(json_data, "quat_x");
+    double quat_y = ExtractJsonDouble(json_data, "quat_y");
+    double quat_z = ExtractJsonDouble(json_data, "quat_z");
+
+    // Create data structures for the tracker driver
+    vr::HmdQuaternion_t orientation = { quat_w, quat_x, quat_y, quat_z };
+    vr::HmdVector3d_t position = { pos_x, pos_y, pos_z };
+
+    // Update tracker pose
+    tracker->UpdatePose(orientation, position);
 }
 
 void IPCServer::HandleControllerAnalogUpdate(const std::string& json_data, bool is_left)
