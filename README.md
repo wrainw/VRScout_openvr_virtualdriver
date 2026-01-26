@@ -23,3 +23,9 @@ Current documentation for the Driver API can be found in [docs/Driver_API_Docume
 ### About
 
 More information on OpenVR and SteamVR can be found on https://steamvr.com
+
+
+### The Virtual Device Driver
+
+The Virtual Device Driver is a virtual driver that implements the OpenVR Driver API.
+See samples\drivers\drivers\virtualdevices\Readme.txt for more information.
