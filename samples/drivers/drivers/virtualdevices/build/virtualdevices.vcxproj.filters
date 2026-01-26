@@ -1,0 +1,51 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="17.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <ClCompile Include="D:\AItools\openvr-master\samples\drivers\drivers\virtualdevices\src\device_provider.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\AItools\openvr-master\samples\drivers\drivers\virtualdevices\src\virtual_hmd_driver.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\AItools\openvr-master\samples\drivers\drivers\virtualdevices\src\virtual_controller_driver.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\AItools\openvr-master\samples\drivers\drivers\virtualdevices\src\tracker_device_driver.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\AItools\openvr-master\samples\drivers\drivers\virtualdevices\src\ipc_server.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="D:\AItools\openvr-master\samples\drivers\drivers\virtualdevices\src\hmd_driver_factory.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="D:\AItools\openvr-master\samples\drivers\drivers\virtualdevices\src\device_provider.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\AItools\openvr-master\samples\drivers\drivers\virtualdevices\src\virtual_hmd_driver.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\AItools\openvr-master\samples\drivers\drivers\virtualdevices\src\virtual_controller_driver.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\AItools\openvr-master\samples\drivers\drivers\virtualdevices\src\tracker_device_driver.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="D:\AItools\openvr-master\samples\drivers\drivers\virtualdevices\src\ipc_server.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <CustomBuild Include="D:\AItools\openvr-master\samples\drivers\drivers\virtualdevices\CMakeLists.txt" />
+  </ItemGroup>
+  <ItemGroup>
+    <Filter Include="Header Files">
+      <UniqueIdentifier>{D1DDD20F-46FD-353B-960A-4C2580E69413}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files">
+      <UniqueIdentifier>{01A6F5EC-DCC5-3399-B6AE-206863BB279D}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+</Project>

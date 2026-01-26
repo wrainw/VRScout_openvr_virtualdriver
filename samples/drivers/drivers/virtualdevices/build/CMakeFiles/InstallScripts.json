@@ -1,0 +1,9 @@
+{
+	"InstallScripts" : 
+	[
+		"D:/AItools/openvr-master/samples/drivers/drivers/virtualdevices/build/cmake_install.cmake",
+		"D:/AItools/openvr-master/samples/drivers/drivers/virtualdevices/build/utils/vrmath/cmake_install.cmake",
+		"D:/AItools/openvr-master/samples/drivers/drivers/virtualdevices/build/utils/driverlog/cmake_install.cmake"
+	],
+	"Parallel" : false
+}

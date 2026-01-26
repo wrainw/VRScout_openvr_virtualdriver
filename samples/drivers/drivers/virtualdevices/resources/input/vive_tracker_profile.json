@@ -1,0 +1,22 @@
+{
+  "jsonid": "input_profile",
+  "controller_type": "vive_tracker",
+  "input_bindingui_mode": "single_device",
+  "device_class": "TrackedDeviceClass_GenericTracker",
+  "driver_name": "virtualdevices",
+  "tracker_types": {
+  "TrackerRole_Waist":
+    "{virtualdevices}/input/tracker/vive_tracker_waist_profile.json",
+  "TrackerRole_LeftFoot":
+    "{virtualdevices}/input/tracker/vive_tracker_left_foot_profile.json",
+  "TrackerRole_RightFoot":
+    "{virtualdevices}/input/tracker/vive_tracker_right_foot_profile.json"
+  },
+  "input_source": {
+    "/pose/raw": { "type": "pose" },
+    "/pose/front": { "type": "pose" },
+    "/pose/back": { "type": "pose" },
+    "/pose/front_rolled": { "type": "pose" },
+    "/pose/pistol": { "type": "pose" }
+  }
+}

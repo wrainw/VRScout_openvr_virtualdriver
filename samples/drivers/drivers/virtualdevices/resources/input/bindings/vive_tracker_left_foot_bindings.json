@@ -1,0 +1,12 @@
+{
+  "jsonid": "input_binding",
+  "controller_type": "vive_tracker_left_foot",
+  "description": "Default left foot tracker binding",
+  "bindings": {
+    "/actions/default": {
+      "poses": [
+        { "output": "/user/foot/left/pose/raw", "source": "/pose/raw" }
+      ]
+    }
+  }
+}

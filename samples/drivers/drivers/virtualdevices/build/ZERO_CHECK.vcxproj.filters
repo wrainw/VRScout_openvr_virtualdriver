@@ -1,0 +1,13 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="17.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <CustomBuild Include="D:\AItools\openvr-master\samples\drivers\drivers\virtualdevices\build\CMakeFiles\b866af3a7a3e7c3f3b764729fbbf886c\generate.stamp.rule">
+      <Filter>CMake Rules</Filter>
+    </CustomBuild>
+  </ItemGroup>
+  <ItemGroup>
+    <Filter Include="CMake Rules">
+      <UniqueIdentifier>{F0C9D58F-68F4-3DA7-BA4F-E51961C22838}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+</Project>

@@ -1,0 +1,13 @@
+{
+  "jsonid": "input_profile",
+  "controller_type": "vive_tracker",
+  "input_bindingui_mode": "single_device",
+  "device_class": "TrackedDeviceClass_GenericTracker",
+  "driver_name": "virtualdevices",
+  "priority" :  6,
+
+  "input_source": {
+    "/pose/raw": { "type": "pose" }
+  }
+}
+

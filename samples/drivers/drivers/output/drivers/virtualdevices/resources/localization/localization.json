@@ -1,0 +1,8 @@
+[
+  {
+    "language_tag": "en_US",
+    "virtualdevices": "Virtual HMD Driver",
+
+    "/input/system": "System Button"
+  }
+]
