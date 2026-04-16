@@ -8,6 +8,33 @@
 static const char *virtual_hmd_settings_section = "driver_virtualdevices";
 static const char *virtual_hmd_display_settings_section = "virtualdevices_display";
 
+static vr::HmdMatrix34_t Matrix34FromQuatPos(const vr::HmdQuaternion_t &q,
+                                             const double px, const double py, const double pz)
+{
+    const double w = q.w, x = q.x, y = q.y, z = q.z;
+    const double xx = x * x, yy = y * y, zz = z * z;
+    const double xy = x * y, xz = x * z, yz = y * z;
+    const double wx = w * x, wy = w * y, wz = w * z;
+
+    vr::HmdMatrix34_t m{};
+    m.m[0][0] = float(1.0 - 2.0 * (yy + zz));
+    m.m[0][1] = float(2.0 * (xy - wz));
+    m.m[0][2] = float(2.0 * (xz + wy));
+    m.m[0][3] = float(px);
+
+    m.m[1][0] = float(2.0 * (xy + wz));
+    m.m[1][1] = float(1.0 - 2.0 * (xx + zz));
+    m.m[1][2] = float(2.0 * (yz - wx));
+    m.m[1][3] = float(py);
+
+    m.m[2][0] = float(2.0 * (xz - wy));
+    m.m[2][1] = float(2.0 * (yz + wx));
+    m.m[2][2] = float(1.0 - 2.0 * (xx + yy));
+    m.m[2][3] = float(pz);
+
+    return m;
+}
+
 //-----------------------------------------------------------------------------
 // VirtualHMDDisplayComponent Implementation
 //-----------------------------------------------------------------------------
@@ -121,17 +148,6 @@ VirtualHMDDriver::VirtualHMDDriver()
 
     // Create display component
     display_component_ = std::make_unique<VirtualHMDDisplayComponent>(display_config);
-
-    // Initialize pose data
-    vr::DriverPose_t current_pose_ = {};
-
-    // These need to be set to be valid quaternions. The device won't appear otherwise.
-    current_pose_.qWorldFromDriverRotation.w = 1.f;
-    current_pose_.qDriverFromHeadRotation.w = 1.f;
-    current_pose_.qRotation.w = 1.f;
-    
-    current_pose_.poseIsValid = true;
-    current_pose_.deviceIsConnected = true;
 }
 
 VirtualHMDDriver::~VirtualHMDDriver()
@@ -148,6 +164,21 @@ vr::EVRInitError VirtualHMDDriver::Activate(uint32_t unObjectId)
 
     // Set the model number.
     vr::VRProperties()->SetStringProperty(container, vr::Prop_ModelNumber_String, model_number_.c_str());
+
+    // Mimic Vive HMD identity so apps resolve HMD bindings against Vive-style metadata.
+    vr::VRProperties()->SetStringProperty(container, vr::Prop_TrackingSystemName_String, "lighthouse");
+    vr::VRProperties()->SetStringProperty(container, vr::Prop_ManufacturerName_String, "HTC");
+    vr::VRProperties()->SetStringProperty(container, vr::Prop_ControllerType_String, "vive");
+    const std::string registered_device_type = "vive/" + serial_number_;
+    vr::VRProperties()->SetStringProperty(container, vr::Prop_RegisteredDeviceType_String, registered_device_type.c_str());
+
+    // Explicitly provide an HMD input profile.
+    vr::VRProperties()->SetStringProperty(container, vr::Prop_InputProfilePath_String, "{virtualdevices}/input/virtualdevices_profile.json");
+
+    // Register components exposed by the profile.
+    vr::VRDriverInput()->CreateBooleanComponent(container, "/input/system/touch", &system_touch_handle_);
+    vr::VRDriverInput()->CreateBooleanComponent(container, "/input/system/click", &system_click_handle_);
+    vr::VRDriverInput()->CreatePoseComponent(container, "/pose/raw", &raw_pose_handle_);
 
     // Get the ipd of the user from SteamVR settings
 	const float ipd = vr::VRSettings()->GetFloat( vr::k_pch_SteamVR_Section, vr::k_pch_SteamVR_IPD_Float );
@@ -175,11 +206,16 @@ vr::EVRInitError VirtualHMDDriver::Activate(uint32_t unObjectId)
     
     // Initialize pose with default values
     current_pose_ = {};
+
+    // These need to be set to be valid quaternions. The device won't appear otherwise.
+    current_pose_.qWorldFromDriverRotation.w = 1.f;
+    current_pose_.qDriverFromHeadRotation.w = 1.f;
+    current_pose_.qRotation.w = 1.f;
+
     current_pose_.poseIsValid = true;
     current_pose_.deviceIsConnected = true;
     current_pose_.result = vr::TrackingResult_Running_OK;
-    current_pose_.qWorldFromDriverRotation = { 1.0, 0.0, 0.0, 0.0 };
-    current_pose_.qDriverFromHeadRotation = { 1.0, 0.0, 0.0, 0.0 };
+    current_pose_.shouldApplyHeadModel = true;
     
     // Start the pose update thread
     pose_update_thread_ = std::thread(&VirtualHMDDriver::PoseUpdateThread, this);
@@ -269,6 +305,10 @@ void VirtualHMDDriver::UpdatePose(const vr::HmdQuaternion_t &orientation, const 
                              const vr::HmdVector3d_t &velocity, const vr::HmdVector3d_t &angularVelocity)
 {
     std::lock_guard<std::mutex> lock(pose_mutex_);
+
+    // Keep identity transforms valid for runtime expectations.
+    current_pose_.qWorldFromDriverRotation.w = 1.f;
+    current_pose_.qDriverFromHeadRotation.w = 1.f;
     
     // Update position
     current_pose_.vecPosition[0] = position.v[0];
@@ -295,6 +335,17 @@ void VirtualHMDDriver::UpdatePose(const vr::HmdQuaternion_t &orientation, const 
     current_pose_.poseIsValid = true;
     current_pose_.deviceIsConnected = true;
     current_pose_.result = vr::TrackingResult_Running_OK;
+    current_pose_.shouldApplyHeadModel = true;
+
+    if (raw_pose_handle_ != vr::k_ulInvalidInputComponentHandle)
+    {
+        vr::HmdMatrix34_t pose_matrix = Matrix34FromQuatPos(
+            orientation,
+            position.v[0],
+            position.v[1],
+            position.v[2]);
+        vr::VRDriverInput()->UpdatePoseComponent(raw_pose_handle_, &pose_matrix, 0.0);
+    }
     
     // Log pose update frequency
     s_hmdPoseUpdateCount++;

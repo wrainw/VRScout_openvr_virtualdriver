@@ -1,15 +1,24 @@
 {
   "jsonid": "input_profile",
-  "controller_type": "virtualdevices",
+  "controller_type": "vive",
+  "device_class": "TrackedDeviceClass_HMD",
+  "driver_name": "virtualdevices",
   "input_bindingui_mode": "hmd",
   "input_source": {
     "/input/system": {
-      "binding_image_point": [
-        250,
-        60
-      ],
       "type": "button",
-      "order": 2
+      "order": 1,
+      "binding_image_point": [
+        127,
+        62
+      ]
+    },
+    "/pose/raw": {
+      "type": "pose",
+      "binding_image_point": [
+        63,
+        148
+      ]
     }
   },
   "default_bindings": []

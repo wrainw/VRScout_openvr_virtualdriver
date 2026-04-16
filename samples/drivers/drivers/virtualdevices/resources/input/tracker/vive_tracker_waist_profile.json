@@ -9,6 +9,10 @@
     {
       "controller_type": "vive_tracker_waist",
       "binding_url": "{virtualdevices}/input/bindings/vive_tracker_waist_bindings.json"
+    },
+    {
+      "app_key": "steam.app.1540210",
+      "binding_url": "{virtualdevices}/input/bindings/vive_tracker_waist_bindings.json"
     }
   ],
 

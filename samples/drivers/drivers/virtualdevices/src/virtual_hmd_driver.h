@@ -71,6 +71,10 @@ public:
                    const vr::HmdVector3d_t &angularVelocity = {0, 0, 0});
 
 private:
+    vr::VRInputComponentHandle_t system_click_handle_ = vr::k_ulInvalidInputComponentHandle;
+    vr::VRInputComponentHandle_t system_touch_handle_ = vr::k_ulInvalidInputComponentHandle;
+    vr::VRInputComponentHandle_t raw_pose_handle_ = vr::k_ulInvalidInputComponentHandle;
+
     std::unique_ptr<VirtualHMDDisplayComponent> display_component_;
     std::string model_number_;
     std::string serial_number_;
