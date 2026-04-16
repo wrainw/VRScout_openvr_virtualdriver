@@ -4,6 +4,7 @@
 #include <array>
 #include <string>
 #include <atomic>
+#include <chrono>
 #include <thread>
 #include <mutex>
 
@@ -64,6 +65,7 @@ public:
     bool IsActive() const { return is_active_; }
     void RunFrame();
     void ProcessEvent(const vr::VREvent_t &vrevent);
+    bool ResetOrigin();
     
     // Methods for external control
     void UpdatePose(const vr::HmdQuaternion_t &orientation, const vr::HmdVector3d_t &position, 
@@ -71,9 +73,13 @@ public:
                    const vr::HmdVector3d_t &angularVelocity = {0, 0, 0});
 
 private:
+    void ResetPoseToKnownGoodBaseline();
+    void LogPoseSnapshot(const char *context, const vr::DriverPose_t &pose) const;
+
     std::unique_ptr<VirtualHMDDisplayComponent> display_component_;
     std::string model_number_;
     std::string serial_number_;
+    uint64_t configured_universe_id_;
     
     std::atomic<bool> is_active_;
     std::atomic<uint32_t> device_index_;
@@ -81,6 +87,16 @@ private:
     // Pose data with mutex for thread safety
     std::mutex pose_mutex_;
     vr::DriverPose_t current_pose_;
+    std::chrono::steady_clock::time_point last_external_pose_update_time_;
+    std::chrono::steady_clock::time_point last_pose_health_log_time_;
+
+    bool has_latest_input_pose_;
+    vr::HmdQuaternion_t latest_input_orientation_;
+    vr::HmdVector3d_t latest_input_position_;
+
+    bool origin_reset_active_;
+    vr::HmdQuaternion_t origin_inverse_rotation_;
+    vr::HmdVector3d_t origin_position_;
     
     // Thread for pose updates
     std::thread pose_update_thread_;

@@ -1,6 +1,7 @@
 {
 	"driver_virtualdevices": {
 		"enable": true,
+		"hmd_universe_id": 2,
 		"serial_number": "VirtualHMDSerial-XYZ789",
 		"model_number": "VirtualHMDModel-1",
 		"controller_model_number": "VirtualControllerModel-1"
@@ -8,11 +9,11 @@
 	"virtualdevices_display": {
 	    "window_x": 0,
 	    "window_y": 0,
-	    "window_width": 2160,
-	    "window_height": 1200,
+	    "window_width": 1920,
+	    "window_height": 1080,
 	    "render_width": 1512,
 	    "render_height": 1680,
-	    "vsync_to_photons": 0.16,
+	    "vsync_to_photons": 0.016,
 	    "display_frequency": 0
 	},
 	"virtualdevices_left_controller": {
@@ -22,6 +23,7 @@
 		"controller_serial_number": "VirtualController-Right-DEF456"
 	},
 	"driver_simpletrackers" : {
-      	"enable" : true,
+      		"enable" : true,
+      		"mytracker_model_number" : "MyTrackerModelNumber 1"
 	}
 }

@@ -308,6 +308,11 @@ void IPCServer::HandleMessage(const std::string& message)
         DriverLog("Processing HMD pose update");
         HandleHMDPoseUpdate(message);
     }
+    else if (commandType == "hmd_reset_origin" || commandType == "hmd_origin_reset")
+    {
+        DriverLog("Processing HMD origin reset request");
+        HandleHMDOriginReset(message);
+    }
     else if (commandType == "left_controller_pose")
     {
         DriverLog("Processing left controller pose update");
@@ -394,6 +399,20 @@ void IPCServer::HandleHMDPoseUpdate(const std::string& json_data)
     
     // Log the device index to verify it's valid
     DriverLog("HMD device index: %u", hmd_->GetDeviceIndex());
+}
+
+void IPCServer::HandleHMDOriginReset(const std::string& json_data)
+{
+    if (!hmd_)
+    {
+        DriverLog("Error: HMD is null for origin reset");
+        return;
+    }
+
+    (void)json_data;
+
+    const bool reset_applied = hmd_->ResetOrigin();
+    DriverLog("HMD origin reset %s", reset_applied ? "applied" : "ignored");
 }
 
 void IPCServer::HandleControllerPoseUpdate(const std::string& json_data, bool is_left)

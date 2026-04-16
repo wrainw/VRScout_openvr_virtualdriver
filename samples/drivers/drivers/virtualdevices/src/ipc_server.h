@@ -40,6 +40,7 @@ private:
     
     // Handle specific command types
     void HandleHMDPoseUpdate(const std::string& json_data);
+    void HandleHMDOriginReset(const std::string& json_data);
     void HandleControllerPoseUpdate(const std::string& json_data, bool is_left);
     void HandleControllerButtonUpdate(const std::string& json_data, bool is_left);
     void HandleControllerAnalogUpdate(const std::string& json_data, bool is_left);

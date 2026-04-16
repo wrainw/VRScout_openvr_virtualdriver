@@ -1,6 +1,7 @@
 {
 	"driver_virtualdevices": {
 		"enable": true,
+		"hmd_universe_id": 2,
 		"serial_number": "VirtualHMDSerial-XYZ789",
 		"model_number": "VirtualHMDModel-1",
 		"controller_model_number": "VirtualControllerModel-1"
